@@ -217,6 +217,12 @@ def build(rom):
     r[BASE:BASE+len(code)] = code
     respawn.install(rom, r, S, labels)
     psi.install(r)
+    # Amiga Mission EA50: type 1D skips the type 1A distance/RNG gate.
+    # Keep the existing stun check, heading, melee reach and attack cadence.
+    gate, aim = S['robot36_c8ac'], S['robot36_c8be']
+    assert r[gate:aim] == bytes.fromhex('4eb900005054 02400007 6700000c 0c680c000000 6e000056')
+    assert r[aim:aim+6] == bytes.fromhex('4eb90000bc16')
+    struct.pack_into('>Hh', r, gate, 0x6000, aim-gate-2)
     # The stock Amiga and ST campaigns use the same ambient schedule
     # already reconstructed for Mission. Keep the two ROM tables independent.
     bot, mixed, none, slime = 0xa3ea, S['ambient_both36'], 0xb426, 0xa496
