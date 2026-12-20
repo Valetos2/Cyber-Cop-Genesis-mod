@@ -61,7 +61,7 @@ is the armour rating, not a new purchased suit. $18107 is also tested
 on Medi Kit use ($AEAA); DOS $195D participates in healing.
 $87B4 suppresses some attacks, $DF32 randomizes target direction and
 counts $87C8 down from $200 per call, NOT per frame. $A230 uses
-the Stun Bomb routine with $CFB8 terrain processing and damage callback
+the Eye (item 5, not Stun Bomb) routine with $CFB8 terrain processing and damage callback
 $A2D0. Do not copy its tile loop blindly: D2 is overwritten and
 $CFCC tests D1 again instead of D3. DOS $1FD1 clears eligible positive
 actor records (ten slots, abs(dx),abs(dz) < $800). No separate free
@@ -103,7 +103,7 @@ $6DB0 gate; $68F6/$6930/$696A eyes; $69A4 selector, table $6A34.
 DO NOT enter directly. Writes to ROM at $692E; $5018 blitter still
 uses ST addresses including $6A708 and $78120, no safe restoration
 table at $69E4. Values $FFFF2A24 armour / $FFFF2A23 healing skill.
-$763C already shares the area weapon code. Inventory UI $33F8 reads
+The Eye item ($760A) calls $763C and costs 150 Power, while $6AC2 calls the same routine directly and clears PSI instead. Inventory UI $33F8 reads
 $FFFF2A26; $3406 uses 512 units for 32 pixels at VRAM name $E944.
 HUD CRAM indices 0..7 match the ST palette at 3 bits per component.
 
@@ -122,8 +122,17 @@ HUD CRAM indices 0..7 match the ST palette at 3 bits per component.
   Save only 0..32 at odd bus $201FD7 (+$2000 Mission), extend X21
   $F7C -> $F7D with existing checksum. Default 32 on legacy loads,
   reject values >32, reset temporary UI. Lab stays excluded.
-  Keep passwords unchanged: byte 10 bit 0 already selects campaign;
-  writer $8FAA..$92BC leaves only four apparent gaps (0:1, 2:1, 9:2,
-  10:1), fewer than six bits. Do not assume gaps are decoder-safe.
+  Keep passwords unchanged: byte 10 bit 0 already selects campaign.
+  $8FAA..$92BC has four apparent gaps (zero-based byte:bit).
+  Test all 16 combinations in both campaigns with corrected checksums
+  and decode at $E94..$124A. $F9C and $1010 consume 0:1 and 2:1
+  via mask 3, changing the equipment list. Only 10:1 was neutral
+  outside password scratch RAM for this fixture. Six bits needed for
+  exact charge. Do not overload the saved campaign bit.
+- CONFIRMED separate bug in 38t8, not patched: $923C..$924C counts
+  Gas Mask ($0F) up to one, then masks with 2 (always zero). Decoder
+  $11DA..$11E6 uses 9:2. In both campaigns adding an intact mask left
+  the password unchanged; toggling 9:2 restored it. Future fix: encode
+  (count & 1) << 2 and retest against Face Mask and existing passwords.
 - OPEN: live changes during sleep/modal redraws, rendering in all
   Genesis palettes and modes, real hardware. Existing game unchanged.

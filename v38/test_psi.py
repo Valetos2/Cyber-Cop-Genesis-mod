@@ -3,7 +3,7 @@ Read-only baseline for 38t8, not desired behaviour of a future port.
 """
 import sys
 from pathlib import Path
-from test_storage import ROM, INV, machine, new, load, save, resume, rd, w, run
+from test_storage import ROM, INV, S, machine, new, load, save, resume, rd, w, run
 
 RAM = Path(sys.argv[2]).read_bytes()[0x2478:0x12478]
 PSI, TICK = 0xffff2a34, 0xffff29ac
@@ -62,3 +62,35 @@ for camp in (0, 1):
     # The minimal resume harness deliberately skips boot initialization.
     assert rd(resume(camp, sram, 0), PSI) == 0
 print('PASS no PSI-dependent changes in passwords or SRAM for either campaign')
+
+# Four apparent encoder gaps are not four free decoder bits.
+for camp in (0, 1):
+    c = machine(camp)
+    c.mem_write(0xffff0000, RAM)
+    w(c, S['CAMP'], camp)
+    w(c, 0xffff26f5, 0)
+    w(c, INV+11, 255, 1)
+    run(c, 0x8faa)
+    base = bytes(c.mem_read(0xffff259a, 12))
+    w(c, INV+11, 15, 1)
+    run(c, 0x8faa)
+    assert c.mem_read(0xffff259a, 12) == base  # existing Gas Mask bug
+    for bitset in range(16):
+        probe = machine(1-camp)
+        buf = bytearray(base)
+        for j, (i, bit) in enumerate(((0, 2), (2, 2), (9, 4), (10, 2))):
+            if bitset & (1 << j):
+                buf[i] ^= bit
+        buf[11] = sum(buf[:11]) % 256
+        probe.mem_write(0xffff259a, bytes(buf))
+        run(probe, 0x92c8)
+        probe.mem_write(0xffff2580, bytes(probe.mem_read(0xffff25b4, 24)))
+        run(probe, 0xe94, 0x124a)
+        assert rd(probe, S['CAMP']) == camp
+        state = bytes(probe.mem_read(0xffff0000, 0x2580) +
+                      probe.mem_read(0xffff2600, 0x5a00))
+        if not bitset:
+            ref = state
+        assert (state == ref) == (bitset in (0, 8))
+        assert (15 in probe.mem_read(INV, 52)) == bool(bitset & 4)
+print('PASS decoder probe: 10:1 alone neutral; 9:2 restores Gas Mask')
