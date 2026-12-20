@@ -174,3 +174,26 @@ No new RAM or SRAM fields.
   130 sensors, 220 spawn cells, 42 exits, both ending entry points.
   PASS lift, doors, beam, Mission props, respawn, breach suites.
   OPEN: hardware test; these are M68000 procedure tests, not full games.
+
+## 38t6 — Parking exits and False Alarm (2026-12-20)
+
+Genesis SHA-256 `df65c72b09da4c594e311d697ffeefb82396d8ab82a387f19a210f2e643665d2`.
+
+- SUPERSEDED: 38t5 exit erasure only. CONFIRMED: Bomb and direct cell
+  damage ($AB72) use the same campaign-specific damage table. Set index
+  $1B at $113FF and $257F11 to $FF (keep), formerly $00 (clear).
+  No other gameplay bytes changed from 38t5. Of all 32 loaded maps only
+  Parking has this low-six-bit type: 10 Original and 32 Mission, all $1B.
+  At $AD82 height +$0A above +$2E still skips the floor check.
+- PASS Unicorn M68000 test_blast_triggers.py: blast and cell hit at each
+  exit followed by $AEC6 -> $2EB0 with embryo; no win without it or above
+  the threshold. Both campaigns retain the exits after a blast covering
+  one whole group, travel to G, SRAM save, cold Continue and return.
+- CONFIRMED: no access terminal $A1 on Original L3 / Mission L8. Invoked
+  False Alarm ($7CE4 -> $7CF8, stop before redraw $7DC2, audio stubbed)
+  after each of two $7D0E calls. Clears $FFFF29BA and $FFFF29BC, leaves
+  gas $FFFF26F2 and dose $FFFF272A intact. $32D2 -> $32DA still increments
+  dose (72 -> 73 -> 74). Travel to G clears gas but keeps dose 74.
+  No new terminal, sound change or alarm patch.
+- PASS test_breach.py, test_respawn.py, test_mission_blast.py (Genesis),
+  test_beam.py. OPEN: real hardware.

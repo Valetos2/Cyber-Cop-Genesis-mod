@@ -67,10 +67,10 @@ def compare(c):
                     assert rd(t,BREACH)==65535
                 detonate(t)
             assert rd(u,BREACH)==f*4096+i
-            # Retain lift panels; Mission Bomb now uses Amiga terrain outcomes.
+            # Retain lift panels and exits; Mission uses Amiga terrain outcomes.
             expected=v.mem_read(MAP,4000)
             for j,raw in enumerate(ref.mem_read(MAP,4000)):
-                if raw==0xa3:
+                if raw in (0x1b,0xa3):
                     expected[j]=raw
                 elif c and raw in (0x9c,0x9d,0x9e) and expected[j]==0:
                     expected[j]={0x9c:0x9c,0x9d:0x5d,0x9e:0x5e}[raw]

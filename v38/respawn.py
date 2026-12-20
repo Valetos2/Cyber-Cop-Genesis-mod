@@ -1,4 +1,4 @@
-"""38t5. GNU binutils (m68k-linux-gnu), Unicorn 2.1.4. No assets in source."""
+"""38t6. GNU binutils (m68k-linux-gnu), Unicorn 2.1.4. No assets in source."""
 import struct
 import subprocess
 from pathlib import Path
@@ -83,6 +83,10 @@ def install(rom, r, symbols, storage):
     assert r[0x97c8:0x97d2] == bytes.fromhex('4bf9000113e41c356000')
     p = symbols['destruction36c_table']
     assert [i for i in range(64) if r[p+i]!=r[0x113e4+i]] == [28,29,30]
+    # Keep Parking victory sensors intact in both Bomb and cell-hit paths.
+    for damage in (0x113e4, p):
+        assert r[damage+0x1b] == 0
+        r[damage+0x1b] = 0xff
     assert r[0x4a72:0x4a7a] == bytes.fromhex('d272200013831000')
     assert r[0x983c:0x9842] == bytes.fromhex('2829004a670c')
     assert r[0xaf1c:0xaf22] == bytes.fromhex('08e800020002')
