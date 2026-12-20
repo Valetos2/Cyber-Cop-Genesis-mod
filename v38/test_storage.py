@@ -1,5 +1,5 @@
 """Run from repo root: python v38/test_storage.py /path/to/Cyber-Cop_v37.bin"""
-from build import build, S, V, EXTRA, SIZE, DATA
+from build import build, S, V, EXTRA, SIZE, DATA, TOTAL
 from pathlib import Path
 import sys
 import struct
@@ -303,7 +303,7 @@ def legacy():
         sram = save(u,0)
         u = resume(c,sram,0)
         tour(u,expected[c])
-    print('PASS v37 -> 38t1 upgrade, 16 full old rows in each bank, 17th item and re-save',flush=True)
+    print('PASS v37 -> 38t2 upgrade, 16 full old rows in each bank, 17th item and re-save',flush=True)
     return sram
 
 
@@ -370,7 +370,7 @@ def guards(c,sram,goals):
     assert side(v)==side(u)
     check(v,goals[9])
     assert all(n==1 and a&1 and BUS+8192*c<=a<BUS+8192*(c+1) for a,n in writes)
-    assert max(a for a,n in writes)==DATA+8192*c+2*(SIZE-1)
+    assert max(a for a,n in writes)==DATA+8192*c+2*(TOTAL-1)
     writes.clear()
     for lab in (0x100,0x101):
         w(u,0xffff026c,lab)
@@ -378,7 +378,7 @@ def guards(c,sram,goals):
             run(u,pc)
         save(u,1)
         assert not writes
-    for pos in (0,1,2,143,144,SIZE-1):
+    for pos in (0,1,2,143,144,SIZE-1,SIZE,TOTAL-1):
         bad = bytearray(sram)
         bad[DATA-BUS+8192*c+2*pos]^=1
         for other in (0,1):

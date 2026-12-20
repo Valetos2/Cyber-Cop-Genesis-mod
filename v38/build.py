@@ -4,6 +4,7 @@ import hashlib
 import json
 import struct
 import sys
+import respawn
 
 ROOT = Path(__file__).resolve().parents[1]
 V37 = '678c7b9f619fc4e345876362be1a24da57c1b6887234e90761124b322d78b311'
@@ -12,7 +13,9 @@ EXTRA = 0xffff1000  # 16 x (48 new records x 3 bytes)
 SIZE = 16 * 144
 SIDE = 0x200805
 DATA = SIDE + 142  # skip sound and fuse sidecar
-assert DATA + 2 * (SIZE - 1) < 0x202000
+TOTAL = SIZE + respawn.EXT
+NEW_LEN = 0x3da + TOTAL
+assert DATA + 2 * (TOTAL - 1) < 0x202000
 S = json.loads((ROOT/'v36/symbols.json').read_text())
 V = json.loads((ROOT/'v34/symbols.json').read_text())
 
@@ -54,7 +57,8 @@ def build(rom):
 
     label('zero_extra')
     addr('41f9', EXTRA)
-    emit('3e3c023f 4298 51cf fffc 4e75')  # 576 longs
+    emit(f'3e3c{(SIZE+respawn.ROWS)//4-1:04x} 4298 51cf fffc')
+    emit(f'3e3c{respawn.POOL-1:04x} 30fcffff 51cffffa 4e75')
     hook(0x2944, 'new_game')
     emit('2f07')
     addr('4eb9', labels['zero_extra'])
@@ -113,13 +117,16 @@ def build(rom):
     # discarding the last 48 items. Keep legacy length and sum paths intact.
     for p in (S['sram36_f849c'] + 15, S['sram36_f849c_original'] + 3):
         assert r[p] == 3
-        r[p] = 12
+        r[p] = NEW_LEN >> 8
+    for p in (S['sram36_f84a4'] + 15, S['sram36_f84a4_original'] + 3):
+        assert r[p] == 0xda
+        r[p] = NEW_LEN & 255
 
     hook(0xf848c, 'save_tail')
     # a2 = SIDE at the end of the X21 copy. Finish the data and sum
     # before the existing code publishes the X21 signature.
     addr('41f9', EXTRA)
-    emit('45ea008e 3e3c08ff 7000')
+    emit(f'45ea008e 3e3c{TOTAL-1:04x} 7000')
     label('save_loop')
     emit('1018 1480 544a e35a d440')  # rol.w #1,d2; add.w d0,d2
     br('51cf', 'save_loop')
@@ -127,8 +134,11 @@ def build(rom):
     addr('4ef9', S['sram36_f8490'])
 
     hook(0xf8546, 'length')
+    emit(f'0c40 {NEW_LEN:04x}')
+    br('6700', 'extended_length')
     emit('0c40 0cda')
     br('6600', 'old_length')
+    label('extended_length')
     emit('303c 03da')
     label('old_length')
     emit('0c40 03da')
@@ -141,9 +151,12 @@ def build(rom):
     # a0 after an older, short X21 may be before SIDE; consult the
     # declared length via the actual bank, not a trailing sentinel.
     addr('4eb9', S['sram_audio_addr33'])
-    emit('0c2b 000c f844')  # $200049 - $200805
+    emit(f'3e3c{TOTAL-1:04x} 0c2b {NEW_LEN>>8:04x} f844')
+    br('6700', 'sum_extra')
+    emit('3e3c08ff 0c2b 000c f844')  # $200049 - $200805
     br('6600', 'compare')
-    emit('41eb008e 3e3c08ff 7000')
+    label('sum_extra')
+    emit('41eb008e 7000')
     label('verify_loop')
     emit('1010 5448 e35a d440')
     br('51cf', 'verify_loop')
@@ -153,12 +166,14 @@ def build(rom):
     # Restore after X21 validation, before the stock map builder.
     hook(0xf8630, 'restore_tail')
     addr('4eb9', S['sram_audio_addr33'])
-    emit('0c2b 000c f844')
+    emit(f'3e3c{TOTAL-1:04x} 0c2b {NEW_LEN>>8:04x} f844')
     br('6700', 'copy')
     addr('4eb9', labels['zero_extra'])
+    emit('3e3c08ff 0c2b 000c f844')
+    br('6700', 'copy')
     addr('4ef9', S['pickup_restore36'])  # pre-v37 pickup migration
     label('copy')
-    emit('41eb008e 3e3c08ff')
+    emit('41eb008e')
     addr('43f9', EXTRA)
     label('copy_loop')
     emit('12d0 5448')
@@ -167,12 +182,13 @@ def build(rom):
 
     for off, name in refs:
         struct.pack_into('>h', code, off, labels[name] - BASE - off)
-    assert BASE + len(code) < 0x1f8000 and set(rom[BASE:BASE+len(code)]) == {255}
+    assert BASE + len(code) < respawn.START and set(rom[BASE:BASE+len(code)]) == {255}
     r[BASE:BASE+len(code)] = code
     # Test marker, same four title cells. Keep the hardware boot profile.
     p = S['text36_33']
     assert rom[p:p+4] == b' v37'
-    r[p:p+4] = b'38t1'
+    r[p:p+4] = b'38t2'
+    respawn.install(rom, r, S, labels)
     struct.pack_into('>H', r, 0x18e, sum(x[0] for x in struct.iter_unpack('>H',r[0x200:])) & 65535)
     return bytes(r)
 
