@@ -1,5 +1,7 @@
 # v38 test06 — финиш на Parking и проверка False Alarm
 
+Проверенный коммит 38t6 в wip: 35a3bc41174b4e34af43deefd5e06b47005a5a0b.
+
 2026-12-20. База wip 31ac99687aa33b16b275a43fd5a2e07feeba4767.
 [Проверки и адреса](docs/reverse-engineering/BREACH38.md).
 Защищены финишные клетки обеих кампаний от Bomb и прямого урона.
