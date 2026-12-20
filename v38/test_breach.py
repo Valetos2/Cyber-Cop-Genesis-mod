@@ -7,9 +7,6 @@ from test_storage import (S, ROM, MAP, EMPTY, INV, machine, new, load, rd, w, ru
 from test_respawn import actors, plant, cell, row, VIEW, free, hit
 from respawn import BREACH, WORLD, ROWS, POOL
 
-T2 = Path(sys.argv[2]).read_bytes()
-assert T2[S['text36_33']:S['text36_33']+4] == b'38t2'
-
 
 def room(c,f,rom=ROM,sram=EMPTY):
     u=new(c,sram,rom)
@@ -70,7 +67,12 @@ def compare(c):
                     assert rd(t,BREACH)==65535
                 detonate(t)
             assert rd(u,BREACH)==f*4096+i
-            assert u.mem_read(MAP,4000)==v.mem_read(MAP,4000)
+            # 38t4 retains the interior lift panels that test02 erased.
+            expected=v.mem_read(MAP,4000)
+            for j,raw in enumerate(ref.mem_read(MAP,4000)):
+                if raw==0xa3:
+                    expected[j]=raw
+            assert u.mem_read(MAP,4000)==expected
             goal=walls(v)
             count+=len(before-goal)
             assert all(0<j%80<79 and 0<j//80<49 for j in before-goal)
@@ -159,6 +161,8 @@ def guards(c):
 
 
 if __name__=='__main__':
+    T2 = Path(sys.argv[2]).read_bytes()
+    assert T2[S['text36_33']:S['text36_33']+4] == b'38t2'
     sram=EMPTY
     states=[]
     for c in (0,1):

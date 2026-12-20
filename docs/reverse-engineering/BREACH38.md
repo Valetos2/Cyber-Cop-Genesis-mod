@@ -96,3 +96,32 @@ All 56 lift assemblies closed/open: nearby scan $9E4A and interaction
 $727C for both panels, external call and door callbacks, level 7
 destination acceptance, travel, cold Continue, return. The harness
 sets interaction positions; it does not walk to inaccessible cabins.
+
+## 38t4 — doors and recovering robot
+
+CONFIRMED 2026-12-20. Same v37 input as above; use 38t4 output name.
+SHA-256 edcb2ffc90f4cea272da10363455afd4c74eea0c5015138762a13b743d3e660a.
+Same X21 length and location word as 38t3. Existing 38t3 breach records
+also suppress ordinary doors. Keypad and lift doors remain intact.
+
+- Before $4966 all 627 ordinary doors are $84. Clear only these inside
+  the saved square before creating triggers $03/$43. After $4966 clear
+  only $81 as before. $4A72 defers drops on original walls on this floor:
+  otherwise a saved object above a surviving $C4 or $E2 can rotate it.
+  Example: Original 5F, blast offset 3133, pickup 3693, door 3773.
+  Replay devices and pickups after geometry; the saved object wins if
+  an adjacent surviving door regenerated a trigger in the blast area.
+- PASS test_doors.py v37.bin test03.bin: all 627 ordinary doors, expiry,
+  travel, cold Continue, edge drops/devices, upgrade from both 38t3 banks.
+  test_breach.py v37.bin test02.bin compares live maps allowing only the
+  intended lift-panel difference in its 160 fresh-map cases.
+- $980A's fourth update applies 30 damage via $983C..$984C. On initial
+  $801C actors HP is 15. $C4B6 subtracts and branches on nonnegative:
+  zero stays active. Negative HP enters $C4E0 unless already there;
+  $38 = ($5054 result & 255) + 127. After 128..383 actor updates the
+  counter goes negative, restores 30 HP and resumes $C2EA. The shutdown
+  does not set the killed bit. No changes to robot code.
+- PASS test_robot_blast.py v37.bin: all 30 initial instances, including
+  injected repeat blasts to test the zero threshold, travel while asleep.
+  PASS storage, respawn, lift and beam suites in Unicorn M68000.
+  OPEN: hardware test; these checks do not time VBlank or emulate full VDP.
