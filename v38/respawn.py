@@ -1,4 +1,4 @@
-"""38t4. GNU binutils (m68k-linux-gnu), Unicorn 2.1.4. No assets in source."""
+"""38t5. GNU binutils (m68k-linux-gnu), Unicorn 2.1.4. No assets in source."""
 import struct
 import subprocess
 from pathlib import Path
@@ -84,7 +84,10 @@ def install(rom, r, symbols, storage):
     p = symbols['destruction36c_table']
     assert [i for i in range(64) if r[p+i]!=r[0x113e4+i]] == [28,29,30]
     assert r[0x4a72:0x4a7a] == bytes.fromhex('d272200013831000')
+    assert r[0x983c:0x9842] == bytes.fromhex('2829004a670c')
+    assert r[0xaf1c:0xaf22] == bytes.fromhex('08e800020002')
     for p,label in [(0x9784,'record_blast'),(post,'finish_map'),
+                    (0x983c,'blast_actor'),
                     (0x4a72,'place_pickup'),
                     (0x97b8,'blast_cell'),
                     (0x97e0,'bomb_beam'),(0xab98,'hit_beam'),
@@ -107,6 +110,25 @@ ASM = """
 .equ lab,0xffff026c
 .equ grid,0xffff305a
 .equ camp,0xffff0800
+
+/* Use the actual Bomb overlap list. A0 is the blast, A1 the victim.
+   The Disruptor tail expects A0 = actor and D4 = normalized cell type.
+   A second hit must not restart a pending removal. */
+blast_actor:
+    cmpi.b #0x1c,3(a1)
+    bne.s 1f
+    btst #2,2(a1)
+    bne.s 2f
+    move.l a0,-(sp)
+    movea.l a1,a0
+    moveq #0x12,d4
+    jsr 0xaf1c
+    movea.l (sp)+,a0
+    bra.s 2f
+1:  move.l 0x4a(a1),d4
+    beq.s 2f
+    jmp 0x9842
+2:  jmp 0x984e
 
 /* D6 already holds the low six bits. Leave lift panels and the temporary
    open state of lifts/keypads intact: $9D00 needs bit 6 to close them. */
@@ -442,8 +464,14 @@ snapshot:
     cmpi.l #-1,d0
     beq.s 4f
     movea.l d0,a1
-    cmpi.w #0x801c,2(a1)
-    beq.s 3f
+    /* Normal 1C shutdown is reversible. Disruption is final even when
+       the sprite has not been submitted enough times to release it. */
+    cmpi.b #0x1c,3(a1)
+    bne.s normal_health
+    btst #2,2(a1)
+    bne.s 4f
+    bra.s 3f
+normal_health:
     tst.w 0x1a(a1)
     bpl.s 3f
 4:  bset d1,d5

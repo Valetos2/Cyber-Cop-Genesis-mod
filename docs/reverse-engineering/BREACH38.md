@@ -140,3 +140,37 @@ $97CE; only entries 28..30 differ. Original and lift safety unchanged.
 PASS Unicorn: python v38/test_mission_blast.py v37.bin [mission.bin].
 Both Amiga routines and 246 Genesis Mission objects incl. cold restore
 and expiry. test_breach.py accounts for these three changes vs 38t2.
+
+## 38t5 — robot and blast triggers
+
+CONFIRMED 2026-12-20. Same v37 input as above, output 38t5 SHA-256
+1b96e05d5f73447d0396fb1afead5a5a363deb467e51002ae326e485a1960cca.
+No new RAM or SRAM fields.
+
+- Supersedes 38t4 Bomb response only. Hook $983C inside the stock actor
+  overlap loop ($9F44); the actor test includes collision extents, unlike
+  the terrain square. For low ID $1C call Disruptor tail $AF1C with A0
+  set to the victim, D4=$12. Bit 2 of the high ID byte starts the effect,
+  $BD5E replaces the AI and $B426 replaces the damage handler. The draw
+  routine $E6E4 decrements +$38 from 25 and releases via $68D8 on the
+  26th submission. Snapshot counts disrupted initial robots immediately,
+  including off-screen, but not ordinary reversible shutdowns. The same
+  floor expiry rule as other defeated actors applies. Other damage unchanged.
+- PASS test_robot_blast.py v37.bin: all 30 initial instances, 86-byte
+  comparison to real device contact, rendering/release, cold Continue
+  before first draw, expiry, inactive and recovered robots. Mixed probe:
+  $811B still took 30, $801C at exact overlap limit was disrupted,
+  one unit outside was not.
+- Unchanged: timer $9990 checks floor, $96FA needs an effect slot.
+  Every actual detonation ends at $977E -> $7D0E. Active $29BA blocks
+  retrigger, no extension. Otherwise $1F1052 selects Original L3 or
+  Mission L8: if $26F2 clear set gas (sound $23), else use normal alarm
+  (sound $1F, countdown $29BC=500), also used elsewhere.
+- $ADB4/$ADC0: $18 sensors survive, $4B beams disappear with their emitter.
+  $8E spawn cells and $1B exits clear until reload. $AEC6 checks for
+  inventory $1E, branches to $2EB0. Both Parking maps have two separate
+  exit groups: at most 5/10 or 16/32 wiped by one Bomb.
+  PASS test_blast_triggers.py v37.bin: all 128 alarm/gas combinations,
+  130 sensors, 220 spawn cells, 42 exits, both ending entry points.
+  PASS lift, doors, beam, Mission props, respawn, breach suites.
+  OPEN: hardware test; these are M68000 procedure tests, not full games.
