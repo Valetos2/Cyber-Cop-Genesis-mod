@@ -1,5 +1,7 @@
 # v38 test08 — часы на Equipment и проверка вертикального автоприцела
 
+Проверенный коммит 38t8 в wip: bfb9ee62d61f268958a60e14dea34854f57276c4.
+
 2026-12-20. База wip bb08da3d98505740db1fd56993b362f5933fccc9.
 [Проверка трёх меток](docs/reverse-engineering/EQUIPMENT38.md).
 PASS Unicorn M68000: Equipment в обеих кампаниях, вызов часов без
