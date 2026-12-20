@@ -1,5 +1,6 @@
 """38t8. GNU binutils (m68k-linux-gnu), Unicorn 2.1.4. No assets in source."""
 import equipment
+import shot
 import struct
 import subprocess
 from pathlib import Path
@@ -64,7 +65,7 @@ def install(rom, r, symbols, storage):
                    consume=symbols['disruptor_consume17'],fuse=symbols['fuse_tick16'])
         definitions = ''.join(f'.equ {k},0x{v:x}\n' for k,v in pre.items())
         tool('as','-m68000','--register-prefix-optional','-o','code.o','-',
-             src=definitions+ASM+equipment.ASM)
+             src=definitions+ASM+equipment.ASM+shot.ASM)
         tool('ld','-Ttext',hex(START),'-e','arrive','code.o','-o','code')
         tool('objcopy','-O','binary','-j','.text','code','raw')
         code = Path(td,'raw').read_bytes()
@@ -75,6 +76,7 @@ def install(rom, r, symbols, storage):
     r[START:START+len(code)] = code
     r[TABLE:TABLE+len(table)] = table
     equipment.install(r, labels)
+    shot.install(r, labels)
     post = symbols['original_lamps36_done'] + 4
     assert r[post:post+6] == bytes.fromhex('4ef900004966')
     assert r[0x9784:0x978c] == bytes.fromhex('98fc028804430008')
