@@ -1,6 +1,7 @@
 """An enclosed level within the normal test-map namespace."""
 import struct
 
+XS, ZS = range(6,43), range(8,37)
 DOORS = ((14,18), (14,22))
 def at(x,z):
     return (49-z)*80+x
@@ -35,6 +36,21 @@ def layout():
         tiles[at(x,z)] = 0xd3
     for x,z in [(7,11),(21,11),(14,24)]:
         tiles[at(x,z)] = 0x95
+    # East gallery. At x32.5,z12.5 the two steps are 18 and 22 cells
+    # away, with paired short columns for a visible near-field reference.
+    for z in (8,36):
+        line(22,z,42,z)
+    for x in (22,42):
+        line(x,9,x,35)
+    line(22,30,29,30)
+    line(35,30,42,30)
+    for x in (29,35):
+        line(x,30,x,34)
+    line(29,34,35,34)
+    for x in (27,37):
+        line(x,25,x,26)
+    for z in (10,11,12):
+        tiles[at(22,z)] = 0
     return tiles
 
 
@@ -45,10 +61,14 @@ def install(r, V, W, F, assemble, jump):
     assert begin == 0x18045a
     r[begin:begin+4000] = src
     version = r.index(b'38t13')
-    r[version:version+5] = b'lab01'
+    r[version:version+5] = b'lab02'
     for k, label in [(0,'pitch and culling'), (1,'classic renderer'), (4,'culling only')]:
         p = F[f'menu36_title_{k}']
         r[p:p+24] = label.ljust(24).encode()
+    # Aim down the gallery at boot; the old spawn is reachable on foot.
+    for k in (0x18534a,0x18536a):
+        assert struct.unpack_from('>H',r,k)[0] == 0x0e80
+        struct.pack_into('>H',r,k,0x2080)
     # No random ambient spawns in the benchmark. Leave AI untouched.
     assert r[0x2158:0x215c] == bytes.fromhex("4eba1238")
     r[0x2158:0x215c] = bytes.fromhex("4e714e71")
@@ -74,6 +94,24 @@ def install(r, V, W, F, assemble, jump):
     for p,offset in [(0xe19c,0),(0xe240,6),(0xe272,6)]:
         k = poly+p-0xe184+2
         struct.pack_into('>h',r,k,poly+size+offset-k)
+    # The sloped edge advances *before* the first scanline. At the
+    # right clip boundary floor(191 - epsilon) would expose hidden
+    # geometry through a one-pixel crack. Seed the 16.16 fraction at
+    # $ffff only there. Both windings occur; leave flat walls alone.
+    for reg,src,off in [(2,'a1',0x74),(0,'a3',0xa8)]:
+        site = poly+off
+        dest = poly+0x200+reg*16
+        stub,_ = assemble(dest,f"""
+            moveq #-1,d{reg}
+            move.w ({src}),d{reg}
+            cmpi.w #191,d{reg}
+            beq.s 1f
+            ext.l d{reg}
+        1:  rts
+        """)
+        assert len(stub) <= 16
+        struct.pack_into('>HH',r,site,0x6100,dest-site-2)
+        r[dest:dest+len(stub)] = stub
     # Keep stepped tilt on a joypad even if no mouse is present.
     jump(r,0x184944,0x184958)
     return sym
@@ -81,6 +119,7 @@ def install(r, V, W, F, assemble, jump):
 
 control = """
 .set mode,0xffff0f00
+.set reach,0xffff0f0c
 .set ticks,0xffff0f02
 .set frames,0xffff0f04
 .set slope,0xffff01a8
@@ -92,6 +131,7 @@ base: moveq #0,d0; bra.s enter
 fast: moveq #2,d0
 enter:
  move.w d0,mode
+ move.w #0x1000,reach
  clr.l ticks
  clr.l 0xffff0f08
  clr.w 0xffff0800
@@ -104,11 +144,19 @@ chord:
  bne.s 1f
  tst.b 0xffff270a
  bne.s 1f
- btst #6,0xffff0005
- bne.s 1f
  move.w 0xffff0004,d2
  not.w d2
  and.w 0xffff0006,d2
+ btst #6,0xffff0005
+ beq.s combo
+ /* C in the 3D view steps the range; do not emit its gameplay action. */
+ btst #5,d2
+ beq.s 6f
+ ori.b #4,0xffff0f0a
+6:
+ ori.w #0x20,0xffff0004
+ bra.s 1f
+combo:
  andi.w #0x30,d2
  or.b d2,0xffff0f0a
  ori.w #0x30,0xffff0004
@@ -118,6 +166,15 @@ chord:
 keys:
  move.b 0xffff0f0a,d1
  clr.b 0xffff0f0a
+ btst #2,d1
+ beq.s 7f
+ tst.b 0xffff0f08
+ bne.s 7f
+ addi.w #0x400,reach
+ cmpi.w #0x1800,reach
+ bls.s 7f
+ move.w #0x1000,reach
+7:
  btst #4,d1
  beq.s 8f
  ori.w #4,d0
@@ -128,6 +185,13 @@ keys:
 9:
  btst #2,d0
  beq.s 1f
+ btst #6,0xffff0005
+ bne.s tilt_key
+ btst #4,d1
+ bne.s tilt_key
+ bsr swap_view
+ bra.s 1f
+tilt_key:
  move.w slope,d1
  addi.w #40,d1
  cmpi.w #80,d1
@@ -175,6 +239,23 @@ doors:
 5:
  movea.l (sp)+,a0
  bra.s 4b
+/* A+X at rest: jump between the two observation points. */
+swap_view:
+ tst.b 0xffff270a
+ bne.s 1f
+ move.w #0x2080,d1
+ cmpi.w #0x1700,0xffff441a
+ blo.s 2f
+ move.w #0x0e80,d1
+2:
+ move.w d1,0xffff441a
+ move.w d1,0xffff2622
+ move.w #0xc80,0xffff441e
+ move.w #0xc80,0xffff2626
+ clr.w 0xffff443a
+ clr.w 0xffff260c
+1:
+ rts
 finish_view:
  jsr 0xcf72
  movem.l d0-d7/a0-a6,-(sp)
@@ -196,6 +277,19 @@ finish_view:
  move.w d2,d0
  lsr.w #1,d0
  andi.w #1,d0
+ addi.w #27,d0
+ bsr digit
+ lea 0xffff9534,a1
+ moveq #18,d0
+ bsr digit
+ moveq #0,d0
+ move.b reach,d0
+ divu.w #10,d0
+ move.l d0,d1
+ addi.w #27,d0
+ bsr digit
+ swap d1
+ move.w d1,d0
  addi.w #27,d0
  bsr digit
  lea 0xffff9d34,a1

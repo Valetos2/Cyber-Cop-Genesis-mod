@@ -1,7 +1,7 @@
 """Compile conservative visibility streams. Local ROM input only."""
 from functools import lru_cache
 import struct
-from arena import DOORS, at, layout
+from arena import XS, ZS, DOORS, at, layout
 
 TABLE = 0x2b0000
 grid = layout()
@@ -60,30 +60,45 @@ def compile_streams(rom):
     # viewer cell. Stream length is not bounded by the dynamic actor pool.
     data = bytearray(24000)
     orders = list(lists(rom))
+    # LAB02: eight offset tables shared between all observers. Each
+    # index fits in a byte; reserve E5/E6/E7 for door guards and FF to end.
+    assert max(map(len,orders)) <= 228
+    data.extend(bytes(32))
+    for j,offsets in enumerate(orders):
+        struct.pack_into('>I',data,24000+j*4,TABLE+len(data))
+        for dx,dz in offsets:
+            data.extend(struct.pack('>h',dx-80*dz))
     cache = {}
-    for z in range(8,28):
-        for x in range(6,23):
+    for z in ZS:
+        for x in XS:
             i = at(x,z)
             struct.pack_into('BB',data,16000+2*i,x,z)
             if grid[i] == 0x81:
                 continue
+            if len(data) & 1:
+                data.append(255)
             root = len(data)
             struct.pack_into('>I',data,i*4,TABLE+root)
             data.extend(bytes(32))
             for j,offsets in enumerate(orders):
                 entries = []
-                for dx,dz in offsets:
+                for index,(dx,dz) in enumerate(offsets):
                     u,v = x+dx,z+dz
-                    if not (6 <= u <= 22 and 8 <= v <= 27):
+                    if not (u in XS and v in ZS):
                         continue
                     mask = cut(x,z,u,v)
+                    if mask > 0:
+                        entries.append(0xe4+(mask>>12))
                     if mask >= 0:
-                        entries.append(at(u,v) | mask)
-                key = tuple(entries)
+                        entries.append(index)
+                key = bytes(entries)
                 if key not in cache:
                     cache[key] = TABLE+len(data)
-                    data.extend(struct.pack(f'>{len(entries)+1}H',*entries,65535))
+                    data.extend(key)
+                    data.append(255)
                 struct.pack_into('>I',data,root+4*j,cache[key])
+    if len(data) & 1:
+        data.append(255)
     return data
 
 
@@ -99,7 +114,7 @@ def install(rom,assemble,jump):
     rom[0x1a4000:0x1a4000+len(raw)] = raw
     jump(rom,0x3b82,sym['visit'])
     jump(rom,0x9784,sym['invalidate'])
-    return sym
+    return end
 
 
 code = """
@@ -107,6 +122,7 @@ code = """
 .set dirty,0xffff0f08
 invalidate:
  st dirty
+ move.w #0x1000,0xffff0f0c
  andi.w #1,mode
  jmp 0x1f44ae
 
@@ -130,6 +146,8 @@ visit:
  bhs native
  lea 0xffff404a,a1
  add.w (a1,d5.w),d4
+ lea 0xffff305a,a2
+ adda.w d4,a2
  lsl.w #2,d4
  lea 0x2b0000,a1
  move.l (a1,d4.w),d5
@@ -140,28 +158,41 @@ visit:
  lsr.w #5,d0
  andi.w #28,d0
  movea.l (a1,d0.w),a1
- lea 0xffff305a,a2
+ lea 0x2b5dc0,a5
+ move.l (a5,d0.w),d5
  moveq #0,d4
  cmpi.b #0x84,0xffff3a18
  bne.s 1f
- ori.w #0x1000,d4
+ ori.w #1,d4
 1:
  cmpi.b #0x84,0xffff38d8
  bne.s fetch
- ori.w #0x2000,d4
+ ori.w #2,d4
 fetch:
- move.w (a1)+,d0
- bmi.s end
- move.w d0,d1
- and.w d4,d1
- bne.s fetch
- andi.w #0x0fff,d0
+ moveq #0,d0
+ move.b (a1)+,d0
+ cmpi.b #0xe4,d0
+ blo.s ordinary
+ cmpi.b #0xff,d0
+ beq end
+ and.w d4,d0
+ beq.s guarded
+ addq.l #1,a1
+ bra.s fetch
+guarded:
+ move.b (a1)+,d0
+ordinary:
+ movea.l d5,a5
+ add.w d0,d0
+ move.w (a5,d0.w),d0
  lea (a2,d0.w),a3
  moveq #0,d2
  move.b (a3),d2
  move.w d2,d3
  andi.w #63,d2
  beq.s fetch
+ move.w a3,d0
+ subi.w #0x305a,d0
  add.w d0,d0
  lea 0x2b3e80,a5
  move.w (a5,d0.w),d1
@@ -183,7 +214,7 @@ dispatch:
  movem.l d4-d5/a1-a2,-(sp)
  jsr (a5)
  movem.l (sp)+,d4-d5/a1-a2
- bra.s fetch
+ bra fetch
 end:
  rts
 native:

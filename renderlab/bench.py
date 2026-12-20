@@ -57,7 +57,7 @@ for name,types,fn in [
     refs.append(cb)
     getattr(core,'retro_set_'+name)(cb)
 core.retro_init()
-game = Game(b'./RL01.bin',rom,len(rom),None)
+game = Game(b'./RL02.bin',rom,len(rom),None)
 assert core.retro_load_game(c.byref(game))
 core.retro_set_controller_port_device(0,513)
 core.retro_get_memory_data.restype = V
@@ -87,20 +87,21 @@ def cycle():
     frames(70)
 
 
-def measure(name,y,p,x=14.5,z=12.5):
+def measure(name,y,p,x=14.5,z=12.5,reach=16):
     n = core.retro_serialize_size()
     snap = c.create_string_buffer(n)
     assert core.retro_serialize(snap,n)
     for m in (range(4) if p else (0,2)):
         assert core.retro_unserialize(snap,n)
         for adr,v in [(0x441a,int(x*256)),(0x441e,int(z*256)),(0x260c,y),(0x443a,y),
-                      (0x1a8,p),(0x1c0,p+70),(0x23b0,-1),(0xf00,m)]:
+                      (0x1a8,p),(0x1c0,p+70),(0x23b0,-1),(0xf00,m),(0xf0c,reach<<8)]:
             H.from_address(base+adr).value = v
         frames(85)
         assert word(0xf00)==m and word(0x1a8)==p&65535
         a,b = word(0xf04),word(0x2798)
         frames(600)
         assert (word(0x2798)-b)&65535 == 600
+        assert word(0xf0c)==reach<<8
         print(name,m,(word(0xf04)-a)&65535)
     assert core.retro_unserialize(snap,n)
 
@@ -116,6 +117,17 @@ with tempfile.TemporaryDirectory() as folder:
     path = Path(folder,'private.ram')
     path.write_bytes(ram)
     verify(Replay(sys.argv[1],path))
+assert word(0xf0c)==0x1000 and word(0x441a)==0x2080
+for length in (16,20,24):
+    measure('gallery'+str(length),0,0,x=32.5,reach=length)
+    measure('tilt'+str(length),0,40,x=32.5,reach=length)
+    frames(75,8)
+    frames(40)
+    assert word(0xf0c)=={16:20,20:24,24:16}[length]<<8
+frames(15,1)
+frames(13,1,10)
+frames(80)
+assert word(0x441a)==0xe80 and word(0xf0c)==0x1000
 measure('start',0,0)
 measure('yaw',48,40)
 measure('corner',66,-60,14.5,15)
