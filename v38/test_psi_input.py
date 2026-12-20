@@ -98,6 +98,12 @@ def verify(camp):
     for k,target in [(2,3),(8,4),(2,5),(1,4),(4,3),(2,5),(1,3),(1,2)]:
         press(u,k)
         assert rd(u,UI+1,1)==target
+    run(u,0x1f290e)
+    assert not rd(u,UI) and not rd(u,MODE,1)
+    w(u,MODE,255,1)
+    press(u,1)
+    press(u,16)
+    assert rd(u,UI,1)
     run(u,0x2f80,0x1612)
     assert not rd(u,UI)
     print('PASS clicks, 108 combinations/charges, panels, all pad slots, repair, exit',camp)

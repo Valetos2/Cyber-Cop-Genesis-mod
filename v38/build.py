@@ -215,10 +215,6 @@ def build(rom):
         struct.pack_into('>h', code, off, labels[name] - BASE - off)
     assert BASE + len(code) < respawn.START and set(rom[BASE:BASE+len(code)]) == {255}
     r[BASE:BASE+len(code)] = code
-    # Test marker, same four title cells. Keep the hardware boot profile.
-    p = S['text36_33']
-    assert rom[p:p+4] == b' v37'
-    r[p:p+4] = b'38t9'
     respawn.install(rom, r, S, labels)
     psi.install(r)
     struct.pack_into('>H', r, 0x18e, sum(x[0] for x in struct.iter_unpack('>H',r[0x200:])) & 65535)

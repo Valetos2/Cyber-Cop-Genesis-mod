@@ -26,6 +26,10 @@ def install(r):
     assert START+len(data)<=0x200000 and set(r[START:START+len(data)])=={255}
     r[START:START+len(data)] = data
 
+    # Fifth build cell grows to the left without overwriting adjacent strings.
+    assert r[0x1f06e2:0x1f06f0] == bytes.fromhex('4bf900228210363ce8483e3c0003')
+    struct.pack_into('>IHHHH', r, 0x1f06e4, SYMS['psi_version'], 0x363c, 0xe846, 0x3e3c, 4)
+
     def hook(p,n,expected,call=False):
         old = bytes.fromhex(expected)
         assert r[p:p+len(old)]==old, (hex(p),r[p:p+len(old)].hex())
@@ -370,7 +374,13 @@ psi_start:
     cmpi.l #0x2106,view
     bne.s psi_toggle
     tst.b active
-    bne.w psi_reset
+    beq.s psi_head_exit
+    /* Start closes both layers. Do not rely on the current inventory byte
+       after a hotkey; preserve the normal modal Start path above. */
+    bsr.w psi_reset
+    clr.b inv
+    jmp 0xf6d50
+psi_head_exit:
     clr.b focus
 psi_toggle:
     eori.b #0xff,inv
@@ -421,7 +431,9 @@ psi_leave_head:
     beq.w psi_reset
     rts
 psi_xy:
-    .word 144,144,404,164,396,180,412,180,406,240
+    .word 146,146,406,167,398,183,414,183,412,245
+psi_version:
+    .ascii "38t10"
     .balign 2
 psi_tiles:
     .incbin "tiles"
