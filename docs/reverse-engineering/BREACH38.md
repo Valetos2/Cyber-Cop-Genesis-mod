@@ -45,3 +45,32 @@ Travel, expiry, cold Continue, independent banks, full warehouses, broken
 pickup and disruptor in breaches, new game, lab guards, failed allocation,
 old padding and upgrade. Storage and temporary-state suites also pass.
 Hardware and full-system playthrough not tested here.
+
+## CONFIRMED — blast limits and off-map camera (same 38t3 SHA)
+
+- $9652/$96C0 need a zero cell (current or 3x3 fallback). A synthetic
+  16x16 solid square minus center lost all 255 walls. Scanned zero cells
+  on 32 fresh maps; confirmed maxima by $96FA. Original G (68,10) or
+  (66,11): 95. Mission G (29,24): 90 in a walled pocket; (47,18): 89
+  with a path to the lift. Atlas coordinates, 4-neighbor connectivity
+  allowing doors; not a full traversal test. Original G (66,10) covers
+  98 but $82 blocks placement. Counts exclude the protected outer rim.
+- $97B2 via $F8DA6 masks to 6 bits, calls $7B12 for the fuse, clears
+  types 0..8 and $23, otherwise uses $113E4 ($FF unchanged). The Mission
+  projectile override at $AB78 is NOT used. $9C/$9D/$9E all become zero.
+  $96 becomes $25. $4B is unchanged alone; emitter to $4A clears the next
+  three bytes unconditionally, even beyond the square. Actors follow a
+  separate overlap/damage path ($980A, $9F44, $9812 sound, damage 30).
+- All 32 loads: $FFFF305A..$FFFF3FF9 = 80x50. All 256 border cells
+  are normal $81. $FFFF300A..3059 and $FFFF3FFA..4049 are also $81
+  (80 bytes each). $3BD2..3BE8 skips out-of-bounds cells, but $D18C
+  tests raw neighbors at +/-80 and +/-1, suppressing shared faces.
+  Horizontal neighbors wrap to adjoining rows. Guard rows are not rooms.
+- Native capture: v36/compare_barrels_lamp04.py frame calls and decoder
+  after normal $4832, no synthetic scene. Write both camera records
+  (X, height, Z) in 1/256 units, height 270. Original 5F (39,54)
+  angle 540 and Mission Warehouse (83,6) angle 890, intact map.
+  First view unchanged if border removed; clearing guard rows instead
+  changes 23613 of 24576 pixels. Original 5F (39.5,45.5) angle 0 with
+  cell (39,0) cleared shows only the backdrop through the opening.
+  This tests rendering only, not movement or collision outside the map.
