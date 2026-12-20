@@ -9,6 +9,7 @@ import tempfile
 
 import labels
 import arena
+import visibility
 
 BASE_HASH = '0f1e1536c3dbbffafa0a8edaebe6e811c2afb333cd453d70126e8776d926c64b'
 ROOT = Path(__file__).resolve().parents[1]
@@ -36,6 +37,7 @@ def make(rom):
     r = bytearray(rom)
     labels.install(r, V, W, F, assemble, jump)
     arena.install(r, V, W, F, assemble, jump)
+    visibility.install(r, assemble, jump)
     struct.pack_into('>H', r, 398, sum(v for v, in struct.iter_unpack('>H',r[512:])) & 65535)
     return bytes(r)
 

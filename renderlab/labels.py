@@ -112,7 +112,7 @@ fields:
     banks = [(0x1a0000,0x1d0000),(0x1d0800,0x1d0f80),(0x1d1000,0x1d4300),
              (0x1d5000,0x1d5400),(0x193000,0x194400),(lamps,lamps+2048)]
     for a,b in banks:
-        r[a:b] = b'\xff'*(b-a)
+        r[a:b] = (b'\x51\x09'*((b-a)//2) if a >= 0x200000 else b'\xff'*(b-a))
     r[0x1a0000:0x1a0000+len(raw)] = raw
     jump(r, W['sleep_draw_native'], sym['sleep'])
     r[W['mouse_text']:W['mouse_text']+2] = b'\x4e\x75'

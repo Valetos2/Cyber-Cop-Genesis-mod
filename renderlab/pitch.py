@@ -8,7 +8,7 @@ def code():
     #   D = 256^2 + p^2 - p*h
     #   x' = 96 + (x-96)*256*hypot(256,p)/D, y' = 70 + h*256^2/D.
     # Clip before the singularity. Final viewport clipping is native $462A.
-    return """
+    return r"""
 band:
  btst #0,mode+1
  beq.s stripe_native
@@ -34,6 +34,16 @@ tilted:
  move.l 12(a0),8(a0)
  move.l d0,12(a0)
  moveq #4,d7
+ /* Most faces need no clipping before the perspective divide. */
+ moveq #0,d0
+ .irp offset,2,6,10,14
+ move.w \offset(a0),d0
+ addi.w #96,d0
+ cmpi.w #336,d0
+ bhi.s preclip
+ .endr
+ bra.s project
+preclip:
  lea tmp,a1
  moveq #-96,d6
  moveq #0,d5
@@ -47,6 +57,7 @@ tilted:
  bsr cut
  cmpi.w #3,d7
  blo done_wall
+project:
  move.w slope,d5
  move.w d5,d4
  muls.w d4,d4
@@ -85,7 +96,7 @@ vertex:
  blo.s done_wall
  subq.w #1,d7
  move.w d7,0xffff2454
- jsr 0xe184
+ jsr 0x1a3000
 done_wall:
  movem.l (sp)+,d0-d7/a0-a6
  rts
