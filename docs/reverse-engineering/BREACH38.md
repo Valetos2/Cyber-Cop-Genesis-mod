@@ -74,3 +74,13 @@ Hardware and full-system playthrough not tested here.
   changes 23613 of 24576 pixels. Original 5F (39.5,45.5) angle 0 with
   cell (39,0) cleared shows only the backdrop through the opening.
   This tests rendering only, not movement or collision outside the map.
+
+## 38t4 — repeat hits on laser emitters (supersedes 38t3 above)
+
+CONFIRMED 2026-12-20: both $97E0 (Bomb, A3) and $AB98 (damage, A2)
+reach the same destructive case on a broken emitter: $4A & 63 is still
+10, mapping to $4A. On 38t3 all 89 real emitters lost three test drops
+placed after a first hit. Guard each of the next three bytes by exact
+live beam value $4B; preserve native A5/A4 increments. No SRAM changes.
+PASS Unicorn: python v38/test_beam.py /path/to/v37.bin (active beam,
+repeat hit, blast, broken and intact items, disruptor, travel, Continue).

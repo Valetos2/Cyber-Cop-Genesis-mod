@@ -75,7 +75,11 @@ def install(rom, r, symbols, storage):
     post = symbols['original_lamps36_done'] + 4
     assert r[post:post+6] == bytes.fromhex('4ef900004966')
     assert r[0x9784:0x978c] == bytes.fromhex('98fc028804430008')
+    # Both damage paths also run on an already broken emitter ($4A).
+    assert r[0x97e0:0x97ea] == bytes.fromhex('4beb0001421d421d421d')
+    assert r[0xab98:0xaba2] == bytes.fromhex('49ea0001421c421c421c')
     for p,label in [(0x9784,'record_blast'),(post,'finish_map'),
+                    (0x97e0,'bomb_beam'),(0xab98,'hit_beam'),
                     (0x4a40,'arrive'),(0x4a80,'snapshot'),(0x3fc2,'spawn'),
                     (0x68d8,'release'),(0x7fe8,'plant'),(0x3302,'tick'),
                     (0x49f0,'beam')]:
@@ -95,6 +99,27 @@ ASM = """
 .equ lab,0xffff026c
 .equ grid,0xffff305a
 .equ camp,0xffff0800
+
+/* Preserve the native end pointers. Never clear a pickup, disruptor
+   or unrelated cell on the old path, including past the blast edge. */
+bomb_beam:
+    lea 1(a3),a5
+    .rept 3
+    cmpi.b #0x4b,(a5)
+    bne.s 1f
+    clr.b (a5)
+1:  addq.l #1,a5
+    .endr
+    jmp 0x97ea
+hit_beam:
+    lea 1(a2),a4
+    .rept 3
+    cmpi.b #0x4b,(a4)
+    bne.s 1f
+    clr.b (a4)
+1:  addq.l #1,a4
+    .endr
+    rts
 
 /* Only reached on actual detonation, after allocation and removal of
    the armed bomb. A4 is the actual cell, not the player position. */
