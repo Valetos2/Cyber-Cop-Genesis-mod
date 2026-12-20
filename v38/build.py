@@ -13,7 +13,7 @@ EXTRA = 0xffff1000  # 16 x (48 new records x 3 bytes)
 SIZE = 16 * 144
 SIDE = 0x200805
 DATA = SIDE + 142  # skip sound and fuse sidecar
-TOTAL = SIZE + respawn.EXT
+TOTAL = SIZE + respawn.EXT + 1  # PSI appended separately; slots in RAM must stay intact
 NEW_LEN = 0x3da + TOTAL
 assert DATA + 2 * (TOTAL - 1) < 0x202000
 S = json.loads((ROOT/'v36/symbols.json').read_text())
@@ -64,6 +64,7 @@ def build(rom):
     # Empty device slots and the adjacent no-blast sentinel are all $FFFF.
     emit(f'3e3c{respawn.POOL:04x} 30fcffff 51cffffa 4e75')
     hook(0x2944, 'new_game')
+    emit('33fc0020 ffff2a34')  # new game or password, before X21 restore
     emit('2f07')
     addr('4eb9', labels['zero_extra'])
     emit('2e1f')
@@ -130,15 +131,17 @@ def build(rom):
     # a2 = SIDE at the end of the X21 copy. Finish the data and sum
     # before the existing code publishes the X21 signature.
     addr('41f9', EXTRA)
-    emit(f'45ea008e 3e3c{TOTAL-1:04x} 7000')
+    emit(f'45ea008e 3e3c{TOTAL-2:04x} 7000')
     label('save_loop')
     emit('1018 1480 544a e35a d440')  # rol.w #1,d2; add.w d0,d2
     br('51cf', 'save_loop')
-    emit('3002 e048')
+    emit('1039 ffff2a35 1480 544a e35a d440 3002 e048')
     addr('4ef9', S['sram36_f8490'])
 
     hook(0xf8546, 'length')
     emit(f'0c40 {NEW_LEN:04x}')
+    br('6700', 'extended_length')
+    emit('0c40 0f7c')  # tests 03..08
     br('6700', 'extended_length')
     emit('0c40 0f7a')  # test02: no permanent breach yet
     br('6700', 'extended_length')
@@ -164,7 +167,9 @@ def build(rom):
         br('6600', done+'_older')
         emit(f'0c2b {NEW_LEN&255:04x} f846')
         br('6700', done)
-        emit('5547')  # test02: two fewer bytes
+        emit('5347 0c2b 007c f846')
+        br('6700', done)
+        emit('5547')  # test02: three fewer bytes
         br('6000', done)
         label(done+'_older')
 
@@ -183,6 +188,7 @@ def build(rom):
     hook(0xf8630, 'restore_tail')
     addr('4eb9', S['sram_audio_addr33'])
     addr('33fcffff', respawn.BREACH)
+    emit('33fc0020 ffff2a34')
     extra_length('copy')
     addr('4eb9', labels['zero_extra'])
     emit('3e3c08ff 0c2b 000c f844')
@@ -191,6 +197,14 @@ def build(rom):
     label('copy')
     emit('41eb008e')
     addr('43f9', EXTRA)
+    emit(f'0c47 {TOTAL-1:04x}')
+    br('6600', 'copy_loop')
+    # a3 = selected bank sidecar. Ignore an out-of-range value.
+    emit('7000 102b 17d2 0c40 0020')
+    br('6200', 'skip_psi')
+    emit('33c0 ffff2a34')
+    label('skip_psi')
+    emit('5347')
     label('copy_loop')
     emit('12d0 5448')
     br('51cf', 'copy_loop')

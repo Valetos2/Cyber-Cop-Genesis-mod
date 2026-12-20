@@ -1,5 +1,5 @@
 """From repo root: python v38/test_psi.py v37.bin test07.gs1 (4F).
-Read-only baseline for 38t8, not desired behaviour of a future port.
+Optional third argument: 38t8 binary for migration.
 """
 import sys
 from pathlib import Path
@@ -58,10 +58,17 @@ for camp in (0, 1):
         password = bytes(c.mem_read(0xffff25b4, 24))
         sram = save(c)
         pairs.append((password, sram))
-    assert len(set(pairs)) == 1
-    # The minimal resume harness deliberately skips boot initialization.
-    assert rd(resume(camp, sram, 0), PSI) == 0
-print('PASS no PSI-dependent changes in passwords or SRAM for either campaign')
+        assert rd(resume(camp, sram, 0), PSI) == value
+    assert len(set(p[0] for p in pairs)) == 1 and len(set(p[1] for p in pairs)) == 6
+    if len(sys.argv)>3:
+        c = new(camp, rom=Path(sys.argv[3]).read_bytes())
+        load(c, 0)
+        old = save(c)
+        u = resume(camp, old, 0)
+        assert rd(u, PSI)==32
+        w(u, PSI, 13)
+        assert rd(resume(camp, save(u), 0), PSI)==13
+print('PASS charge in both banks and unchanged password format')
 
 # Four apparent encoder gaps are not four free decoder bits.
 for camp in (0, 1):
