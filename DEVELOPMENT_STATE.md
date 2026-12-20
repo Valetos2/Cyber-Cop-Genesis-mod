@@ -1,3 +1,14 @@
+# Render lab 01 • intermediate wall projection • 2026-12-20
+
+Working UI f6cef80. Build from test13 with renderlab/build_lab.py and
+m68k-linux-gnu-binutils. Intermediate SHA256 4472891c5b6e0699.
+Single test map, no campaign launch. Test13 culling still active in both
+V modes. P toggles rotated walls on Y, X steps offset ±40/80 and 0.
+A+Z cycles two doors from the start; normal approach opens them too.
+GX: start, A+Z, passage, 7 flat views identical (P0 vs P1, excluding
+diagnostic row), tilted views differ. Rotation uses wall corners before
+rasterization, not sprites. Next: early reject, stress tests, DOS notes.
+
 # Render lab 01 • 2026-12-20 • isolated from wip ff262af
 
 UI intermediate c3bd84d00f50ee7b. Sleep uses plain glyph IDs and $30716;
