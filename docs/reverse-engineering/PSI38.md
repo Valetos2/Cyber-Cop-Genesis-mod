@@ -136,3 +136,50 @@ HUD CRAM indices 0..7 match the ST palette at 3 bits per component.
   (count & 1) << 2 and retest against Face Mask and existing passwords.
 - OPEN: live changes during sleep/modal redraws, rendering in all
   Genesis palettes and modes, real hardware. Existing game unchanged.
+
+## 38t9 — implemented, 2026-12-20
+
+Supersedes "not implemented" above. Build from the repository root:
+`CYBER_ILGL=/private/ILGL.bin python v38/build.py /private/v37.bin /private/test09.bin`.
+Use the unpacked file from the Atari ST filesystem (still internally
+PackBits-compressed); SHA-256 checked in psi_graphics.py. Requires NumPy,
+GNU m68k binutils and Unicorn. Keep the inputs and generated ROM private.
+Output SHA-256 9df1104e20d7b1a1c797f87c92fa58c206292ea22f3b187f44c5f5eced94a42f.
+
+- Checked Gas Mask encoder fbe763c, PSI in X21 8f43307. Old X21 checkpoints
+  and passwords start at 32. The extra byte is appended separately, not read
+  from the first temporary actor slot in work RAM. Lab saves stay disabled.
+- $4EB2 follows the sprite upload. $9220..$9FFF and $D400..$D77F
+  contain 139 tiles. No CRAM change. $184118 after normal HUD VBlank,
+  $33F8 and $67D4: suppress Power and equipment writes while open; publish
+  a 7x18 map on changes, four meter entries for 0..32, restore the names
+  from $38AE0 plus $6738 and current Power on close. Eye indices are
+  written atomically, never expose 3 to the interrupt handler.
+- RAM $FFFF0890 active, +1 focus, +2 return eye, +3..5 eyes, +6 displayed
+  map word, +8 displayed charge word. Never replace the native node $202A.
+  $18306A intercepts pad only in world/inventory, $183808 draws focus
+  after hotkeys, $183528 uses the free mouse's fresh left edge before
+  Equipment. Head x23..32 y15..24. $1F290E Start, $6FB2 sleep and $2F80
+  death/capture/ending clear selection. Item windows keep it but own input.
+- DOS eye cycle; only triangle invokes the native $6A34 table. Empty eye
+  cancels at >=30, otherwise no cast or change to eyes below threshold.
+  No shared confirmation sound in the Amiga/ST/DOS selector. Effect 222
+  uses Amiga $A238 (sample $0E), ST $69F0 ($1A), Genesis $7644 ($2F).
+  DOS $9F18 calls $3E0B and $1FD1, not a confirmed separate PSI sample.
+  Reuse Genesis Sound Test 18 ($2F, only once for 222) and 23 ($35).
+  Narcotics remains unchanged even for droids: good/even refills invisible
+  charge, odd fails and consumes. No head access for droids.
+- PASS Unicorn 2.1.4 test_psi_input.py (v37.bin arg), test_equipment.py,
+  test_psi.py (v37.bin, test07.gs1, test08.bin), test_storage.py. Set
+  CYBER_ILGL for the tests as for build. Input test includes 108 cases
+  per campaign, blocked clicks, nine pad slots and repair B release.
+- PASS Genesis Plus GX libretro (stable-retro 1.0.2) from cold boot,
+  both campaigns. Six-button pad on port 1, Genesis mouse on port 2 for
+  mouse run (injected pointer coordinates, actual button event). All
+  eight effects via pad, 111 via mouse, refusal, Power Pack + Flying Lead.
+  Verified flags/stats, energy and return, not damage to every enemy type.
+  Also original: Start, Mode, forced autosleep, death, Scanman Y with
+  injected items; Up reached $5A32 and exit restored the eye selection.
+  Measured every column in the natural regen run from 0 to 32 on 5F.
+- OPEN: console timing, all modal windows, full ending sequence, real mouse
+  comfort. Re-test on hardware before merging. Do not reuse t8 savestates.

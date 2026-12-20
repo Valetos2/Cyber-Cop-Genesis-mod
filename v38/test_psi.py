@@ -10,10 +10,11 @@ PSI, TICK = 0xffff2a34, 0xffff29ac
 assert int.from_bytes(ROM[0x73a6:0x73aa], 'big') == 0x73f2
 
 
-def drug(raw, tick):
+def drug(raw, tick, human=255):
     c = machine(0)
     c.mem_write(0xffff0000, RAM)
     w(c, 0xffff0106, 0, 1)
+    w(c, 0xffff26f3, human, 1)
     w(c, INV+9, raw, 1)
     w(c, 0xffff2740, 9)
     w(c, 0xffff21ba, raw)
@@ -30,6 +31,8 @@ def drug(raw, tick):
 assert drug(22, 0) == (32, True, 0, 0x33)
 for pair in ((22, 1), (86, 0), (86, 1)):
     assert drug(*pair) == (7, False, 2, 0x35)
+assert drug(22,0,0)[:2] == (32, True)
+assert drug(22,1,0)[:2] == (7, False)
 print('PASS Use: item 22, both parities, working and broken')
 
 c = machine(0)

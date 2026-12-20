@@ -5,6 +5,7 @@ import json
 import struct
 import sys
 import respawn
+import psi
 
 ROOT = Path(__file__).resolve().parents[1]
 V37 = '678c7b9f619fc4e345876362be1a24da57c1b6887234e90761124b322d78b311'
@@ -217,8 +218,9 @@ def build(rom):
     # Test marker, same four title cells. Keep the hardware boot profile.
     p = S['text36_33']
     assert rom[p:p+4] == b' v37'
-    r[p:p+4] = b'38t8'
+    r[p:p+4] = b'38t9'
     respawn.install(rom, r, S, labels)
+    psi.install(r)
     struct.pack_into('>H', r, 0x18e, sum(x[0] for x in struct.iter_unpack('>H',r[0x200:])) & 65535)
     return bytes(r)
 
