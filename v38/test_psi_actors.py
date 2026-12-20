@@ -8,8 +8,8 @@ from unicorn.m68k_const import UC_M68K_REG_A0 as A0, UC_M68K_REG_D0 as D0, UC_M6
 P=0xffff4412
 
 
-def case(mode):
-    u=setup(1,12)
+def case(mode, campaign=1):
+    u=setup(campaign,12)
     # Fixed overlap, bypass random placement and the grenade flight.
     x,z=0x2880,0x1980
     w(u,P+8,x);w(u,P+12,z);w(u,P+10,0xc0)
