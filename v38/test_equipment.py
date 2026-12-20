@@ -59,11 +59,11 @@ def click(u, pos, slot):
 def standard(c):
     u = start(c)
     for pos, slots in [(HEAD, [1,2,3,0]), (ARM, [2,5,6,7,2]),
-                       (CHEST, [8,9,8]), ((274,67), [20]), ((309,67), [28])]:
+                       (CHEST, [8,9,8]), ((292,58), [20]), ((274,67), [28])]:
         for slot in slots:
             click(u, pos, slot)
-    # An empty region, the static belt and another click on the same item.
-    for pos in [(307,43), (292,57), (309,67), (287,14), (297,20), (35,20)]:
+    # An empty region, a gap and another click on the same item.
+    for pos in [(307,43), (292,62), (274,67), (287,14), (297,20), (35,20)]:
         click(u, pos, 28)
     # Actual right and left inventory buttons still step through all groups.
     for x, slot in [(208,32), (208,0), (196,32), (196,28)]:
@@ -109,6 +109,7 @@ def custom(c):
     click(u, (308,45), 12)
     click(u, (308,45), 13)
     u.reg_write(UC_M68K_REG_D1, 0)
+    w(u, 0xffff026c, 0x100+c)
     run(u, MOUSE['lab_inventory35'])
     click(u, HEAD, 1)
     click(u, ARM, 4)
@@ -116,6 +117,7 @@ def custom(c):
     click(u, (308,43), 12)
     click(u, (308,43), 13)
     click(u, (308,43), 15)
+    click(u, (292,58), 1)
 
 
 
@@ -131,8 +133,8 @@ def hud(c):
     u.mem_write(INV, b'\xff'*52)
     run(u, 0x6738)
     blank = names.copy()
-    points = [(292,20), (276,44), (292,45), (308,44), (276,58), (275,67),
-              (308,58), (309,67), None, (274,76), (284,83), (300,83), (309,76)]
+    points = [(292,20), (276,44), (292,45), (308,44), (276,58), (292,58),
+              (308,58), (275,67), None, (274,76), (284,83), (300,83), (309,76)]
     for group, pos in enumerate(points):
         off = group*4
         u.mem_write(INV, b'\xff'*52)
@@ -155,7 +157,8 @@ def hud(c):
             w(u, INV, 12, 1)
             w(u, SEL, 0)
             w(u, ITEM, 12)
-            click(u, (292,58), 0)
+            w(u, INV+32, 40, 1)
+            click(u, (309,67), 32)
 
 
 def pickups(c):
@@ -191,9 +194,33 @@ def modes(c):
         w(u, VIEW, view, 4)
         w(u, MODE, 255, 1)
         w(u, 0xffff26e2, 255, 1)
-        click(u, (274,67), 20)
-        click(u, (309,67), 28)
+        click(u, (292,58), 20)
+        click(u, (274,67), 28)
         click(u, HEAD, 0)
+
+
+def clock(c):
+    u = start(c)
+    names = {}
+    def store(m, *_):
+        names[m.reg_read(UC_M68K_REG_D2)&65535] = m.reg_read(UC_M68K_REG_D0)&65535
+    u.hook_add(UC_HOOK_CODE, store, begin=0x35fe, end=0x35fe)
+    u.ctl_flush_tb()
+    w(u, 0xffff2196, 0)
+    w(u, 0xffff2198, 0x10)
+    w(u, 0xffff219a, 65535)
+    w(u, 0xffff219c, 0x125959, 3)
+    w(u, 0xffff219f, 0x000001, 3)
+    before = u.mem_read(0xffff2196, 12)
+    for _ in range(2):
+        click(u, (309,67), 32)
+        assert [names[i] for i in range(0xec36,0xec40,2)] == [0x1c,0x1d,0x25,0x20,0x24]
+        assert u.mem_read(0xffff2196, 12) == before
+    run(u, 0x9978)
+    assert rd(u, 0xffff219c, 3) == 0x130000 and rd(u, 0xffff2198) == 9
+    click(u, (274,67), 28)
+    run(u, 0x3954)
+    assert rd(u, 0xffff2708, 1) == 255 and rd(u, 0xffff219c, 3) == 0x130001
 
 
 def charge(c):
@@ -209,7 +236,7 @@ def charge(c):
     use()
     assert rd(u, VIEW, 4) == 0x8358 and rd(u, ITEM) == 6
     click(u, HEAD, 0)
-    click(u, (274,67), 20)
+    click(u, (292,58), 20)
     assert not rd(u, 0xffff26ef, 1)
     use()
     assert rd(u, 0xffff26ef, 1) == 255
@@ -224,5 +251,6 @@ if __name__ == '__main__':
         hud(campaign)
         pickups(campaign)
         modes(campaign)
+        clock(campaign)
         charge(campaign)
         print('PASS', campaign, 'HUD, stock, creation, lab, pickups/drop, duplicates, edges, panels, SRAM, charge')

@@ -31,3 +31,32 @@ CONFIRMED by v38/test_equipment.py (Unicorn M68000) and native tables.
   held drag, old arrows, item windows, Power Pack with Flying Lead and
   Use (394 to 512). Panel waits/graphics omitted in charging test.
   OPEN: hardware pointer feel.
+
+## 38t8 — reserved devices, supersedes 38t7 wrist/belt interpretation
+
+CONFIRMED, Genesis intermediate SHA-256
+`714fb8cb2c9383f1004abd0fee13e3bd268c82de193b333f93b0fc40688bddbb`.
+Slot 32 is a watch, not an empty slot. The blank icon is its background.
+$4DAC -> $3954 (also compass ID 31) -> $9978 advances BCD time and
+services Bomb; $99DE tests the slot index and draws $FFFF219C as five
+tiles at $EC36. Enter $99DE directly for immediate display without
+advancing either counter. Do not remove $9978 or resequence inventory.
+PASS test_equipment.py: two clicks at 12:59:59, no timer changes;
+one real tick advances to 13:00:00 and Bomb 10 -> 09. Clock remains
+accessible by normal scrolling. Lab lead shortcut finds the head copy.
+
+CONFIRMED by device tables and disassembly, not live platform tests:
+screen order is belt / viewer's left wrist / viewer's right wrist.
+Group 5 is reserved for Flying Lead (ID 6); 7 uses Compass (31);
+8 selects the watch by pointer even with a blank item byte.
+Coordinates of the three 68k records are (417,102), (400,112), (434,112).
+Each record is 16 bytes, last two longs are handlers. Entry 8 press
+pointer low word, group select, watch select and clock check respectively:
+
+- Amiga Disk 2 (SHA-256 prefix 196078352d87e9c9): $8D70, $96B4, $970A, $BCAA.
+- Mission (14c7f3a97dc3eb65): $88E8, $922C, $9282, $B876.
+- ST game.bin (6bf2063fc28f8dbd): $55A8, $5E42, $5E98, $85A8.
+- DOS CORP.EXE (63dbd42ce299142e): table at file $3DA3, stride 12.
+  Code relative to $1CE30: $24A9 hit test, $2454 press. Belt selects
+  group 5 ($B6DB, DS:$2BB3, ID 6 at $2766); both wrist handlers
+  return immediately ($2C61). This only establishes mouse behaviour.
