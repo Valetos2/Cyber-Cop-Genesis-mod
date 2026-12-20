@@ -67,11 +67,13 @@ def compare(c):
                     assert rd(t,BREACH)==65535
                 detonate(t)
             assert rd(u,BREACH)==f*4096+i
-            # 38t4 retains the interior lift panels that test02 erased.
+            # Retain lift panels; Mission Bomb now uses Amiga terrain outcomes.
             expected=v.mem_read(MAP,4000)
             for j,raw in enumerate(ref.mem_read(MAP,4000)):
                 if raw==0xa3:
                     expected[j]=raw
+                elif c and raw in (0x9c,0x9d,0x9e) and expected[j]==0:
+                    expected[j]={0x9c:0x9c,0x9d:0x5d,0x9e:0x5e}[raw]
             assert u.mem_read(MAP,4000)==expected
             goal=walls(v)
             count+=len(before-goal)

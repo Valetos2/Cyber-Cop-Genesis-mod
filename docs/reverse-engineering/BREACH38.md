@@ -125,3 +125,18 @@ also suppress ordinary doors. Keypad and lift doors remain intact.
   injected repeat blasts to test the zero threshold, travel while asleep.
   PASS storage, respawn, lift and beam suites in Unicorn M68000.
   OPEN: hardware test; these checks do not time VBlank or emulate full VDP.
+
+## 38t5 — Mission terrain parity
+
+CONFIRMED 2026-12-20. Private Amiga Mission program SHA-256
+14c7f3a97dc3eb65e2374c7b83fb5252acef8e9d0f7c0f9e2b88cdc8d1a0a7ff;
+program bytes from $4000 match the decoded mission disk at $79000.
+Executed $CBB6 (direct hit) and $B62E (Bomb terrain pass), both use
+$13F32: $9C survives, $9D/$9E leave $5D/$5E, $95 becomes $D5.
+Genesis 38t4 only used this table for direct hits. The 38t5 Bomb
+hook selects the existing Mission table at destruction36c_table before
+$97CE; only entries 28..30 differ. Original and lift safety unchanged.
+
+PASS Unicorn: python v38/test_mission_blast.py v37.bin [mission.bin].
+Both Amiga routines and 246 Genesis Mission objects incl. cold restore
+and expiry. test_breach.py accounts for these three changes vs 38t2.

@@ -58,6 +58,7 @@ def install(rom, r, symbols, storage):
             return subprocess.check_output(['m68k-linux-gnu-'+name,*args],
                     cwd=td,input=src,text=True)
         pre = dict(world=WORLD,pool=WORLD+ROWS,breach=BREACH,slots=WORLD+EXT,
+                   mission_damage=symbols['destruction36c_table'],
                    nslots=POOL,table=TABLE,place16=storage['place'],
                    consume=symbols['disruptor_consume17'],fuse=symbols['fuse_tick16'])
         definitions = ''.join(f'.equ {k},0x{v:x}\n' for k,v in pre.items())
@@ -79,6 +80,9 @@ def install(rom, r, symbols, storage):
     assert r[0x97e0:0x97ea] == bytes.fromhex('4beb0001421d421d421d')
     assert r[0xab98:0xaba2] == bytes.fromhex('49ea0001421c421c421c')
     assert r[0x97b8:0x97c8] == bytes.fromhex('0c0600086e04421360280c06002367f6')
+    assert r[0x97c8:0x97d2] == bytes.fromhex('4bf9000113e41c356000')
+    p = symbols['destruction36c_table']
+    assert [i for i in range(64) if r[p+i]!=r[0x113e4+i]] == [28,29,30]
     assert r[0x4a72:0x4a7a] == bytes.fromhex('d272200013831000')
     for p,label in [(0x9784,'record_blast'),(post,'finish_map'),
                     (0x4a72,'place_pickup'),
@@ -112,7 +116,11 @@ blast_cell:
     beq.s 2f
     cmpi.b #0x23,d6
     beq.s 2f
-    jmp 0x97c8
+    tst.w camp
+    beq.s 3f
+    lea mission_damage,a5
+    jmp 0x97ce
+3:  jmp 0x97c8
 1:  clr.b (a3)
 2:  jmp 0x97ea
 
