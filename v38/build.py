@@ -24,6 +24,9 @@ def build(rom):
     if hashlib.sha256(rom).hexdigest() != V37:
         raise ValueError('Expected unheadered Cyber-Cop v37')
     r = bytearray(rom)
+    # $9328 returns min(count, 1); decoder $11DA expects byte 9 bit 2.
+    assert r[0x9248:0x924c] == bytes.fromhex('02400002')
+    r[0x9248:0x924c] = bytes.fromhex('e5484e71')  # lsl.w #2,d0; nop
     code = bytearray()
     labels = {}
     refs = []

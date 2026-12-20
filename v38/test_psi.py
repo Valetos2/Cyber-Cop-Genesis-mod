@@ -74,7 +74,19 @@ for camp in (0, 1):
     base = bytes(c.mem_read(0xffff259a, 12))
     w(c, INV+11, 15, 1)
     run(c, 0x8faa)
-    assert c.mem_read(0xffff259a, 12) == base  # existing Gas Mask bug
+    assert rd(c, 0xffff25a3, 1) == base[9] | 4
+    for gas in (255, 15, 79):
+        for face in (255, 16):
+            w(c, INV+11, gas, 1)
+            w(c, INV+12, face, 1)
+            run(c, 0x8faa)
+            probe = machine(1-camp)
+            probe.mem_write(0xffff2580, bytes(c.mem_read(0xffff25b4, 24)))
+            run(probe, 0xe94, 0x124a)
+            assert rd(probe, S['CAMP']) == camp
+            items = probe.mem_read(INV, 52)
+            assert (15 in items) == (gas == 15) and (16 in items) == (face == 16)
+
     for bitset in range(16):
         probe = machine(1-camp)
         buf = bytearray(base)
