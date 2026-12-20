@@ -13,6 +13,11 @@ def extract(path):
     raw = Path(path).read_bytes()
     if hashlib.sha256(raw).hexdigest() != SOURCE:
         raise ValueError('Expected ST resource ILGL.bin')
+    return decode_planar(raw)
+
+
+def decode_planar(raw):
+    """Unpack the shared 320×200 four-plane format of ST and Mission sheets."""
     i = 34
     plane = bytearray()
     while len(plane) < 32000:

@@ -6,6 +6,7 @@ import struct
 import sys
 import respawn
 import psi
+import robot_shading
 
 ROOT = Path(__file__).resolve().parents[1]
 V37 = '678c7b9f619fc4e345876362be1a24da57c1b6887234e90761124b322d78b311'
@@ -217,6 +218,7 @@ def build(rom):
     r[BASE:BASE+len(code)] = code
     respawn.install(rom, r, S, labels)
     psi.install(r)
+    robot_shading.install(r)
     # Amiga Mission EA50: type 1D skips the type 1A distance/RNG gate.
     # Keep the existing stun check, heading, melee reach and attack cadence.
     gate, aim = S['robot36_c8ac'], S['robot36_c8be']
