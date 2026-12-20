@@ -58,7 +58,8 @@ def build(rom):
     label('zero_extra')
     addr('41f9', EXTRA)
     emit(f'3e3c{(SIZE+respawn.ROWS)//4-1:04x} 4298 51cf fffc')
-    emit(f'3e3c{respawn.POOL-1:04x} 30fcffff 51cffffa 4e75')
+    # Empty device slots and the adjacent no-blast sentinel are all $FFFF.
+    emit(f'3e3c{respawn.POOL:04x} 30fcffff 51cffffa 4e75')
     hook(0x2944, 'new_game')
     emit('2f07')
     addr('4eb9', labels['zero_extra'])
@@ -136,6 +137,8 @@ def build(rom):
     hook(0xf8546, 'length')
     emit(f'0c40 {NEW_LEN:04x}')
     br('6700', 'extended_length')
+    emit('0c40 0f7a')  # test02: no permanent breach yet
+    br('6700', 'extended_length')
     emit('0c40 0cda')
     br('6600', 'old_length')
     label('extended_length')
@@ -151,8 +154,18 @@ def build(rom):
     # a0 after an older, short X21 may be before SIDE; consult the
     # declared length via the actual bank, not a trailing sentinel.
     addr('4eb9', S['sram_audio_addr33'])
-    emit(f'3e3c{TOTAL-1:04x} 0c2b {NEW_LEN>>8:04x} f844')
-    br('6700', 'sum_extra')
+    # test02 and test03 share the length high byte. D7 must cover
+    # precisely the verified bytes, never unused trailing SRAM.
+    def extra_length(done):
+        emit(f'3e3c{TOTAL-1:04x} 0c2b {NEW_LEN>>8:04x} f844')
+        br('6600', done+'_older')
+        emit(f'0c2b {NEW_LEN&255:04x} f846')
+        br('6700', done)
+        emit('5547')  # test02: two fewer bytes
+        br('6000', done)
+        label(done+'_older')
+
+    extra_length('sum_extra')
     emit('3e3c08ff 0c2b 000c f844')  # $200049 - $200805
     br('6600', 'compare')
     label('sum_extra')
@@ -166,8 +179,8 @@ def build(rom):
     # Restore after X21 validation, before the stock map builder.
     hook(0xf8630, 'restore_tail')
     addr('4eb9', S['sram_audio_addr33'])
-    emit(f'3e3c{TOTAL-1:04x} 0c2b {NEW_LEN>>8:04x} f844')
-    br('6700', 'copy')
+    addr('33fcffff', respawn.BREACH)
+    extra_length('copy')
     addr('4eb9', labels['zero_extra'])
     emit('3e3c08ff 0c2b 000c f844')
     br('6700', 'copy')
@@ -187,7 +200,7 @@ def build(rom):
     # Test marker, same four title cells. Keep the hardware boot profile.
     p = S['text36_33']
     assert rom[p:p+4] == b' v37'
-    r[p:p+4] = b'38t2'
+    r[p:p+4] = b'38t3'
     respawn.install(rom, r, S, labels)
     struct.pack_into('>H', r, 0x18e, sum(x[0] for x in struct.iter_unpack('>H',r[0x200:])) & 65535)
     return bytes(r)

@@ -1,4 +1,4 @@
-"""38t2. GNU binutils (m68k-linux-gnu), Unicorn 2.1.4. No assets in source."""
+"""38t3. GNU binutils (m68k-linux-gnu), Unicorn 2.1.4. No assets in source."""
 import struct
 import subprocess
 from pathlib import Path
@@ -7,7 +7,8 @@ from tempfile import TemporaryDirectory
 START, TABLE = 0x1f4400, 0x1f5000
 WORLD = 0xffff1900
 ROWS, POOL = 16*22, 160
-EXT = ROWS + POOL*2
+BREACH = WORLD + ROWS + POOL*2
+EXT = BREACH - WORLD + 2
 assert EXT <= 695
 
 # Per campaign, build 16 offset-sorted lists of breakable scenery from the
@@ -56,7 +57,7 @@ def install(rom, r, symbols, storage):
         def tool(name,*args,src=None):
             return subprocess.check_output(['m68k-linux-gnu-'+name,*args],
                     cwd=td,input=src,text=True)
-        pre = dict(world=WORLD,pool=WORLD+ROWS,slots=WORLD+EXT,
+        pre = dict(world=WORLD,pool=WORLD+ROWS,breach=BREACH,slots=WORLD+EXT,
                    nslots=POOL,table=TABLE,place16=storage['place'],
                    consume=symbols['disruptor_consume17'],fuse=symbols['fuse_tick16'])
         definitions = ''.join(f'.equ {k},0x{v:x}\n' for k,v in pre.items())
@@ -71,7 +72,11 @@ def install(rom, r, symbols, storage):
     assert set(r[START:TABLE+len(table)])=={255}
     r[START:START+len(code)] = code
     r[TABLE:TABLE+len(table)] = table
-    for p,label in [(0x4a40,'arrive'),(0x4a80,'snapshot'),(0x3fc2,'spawn'),
+    post = symbols['original_lamps36_done'] + 4
+    assert r[post:post+6] == bytes.fromhex('4ef900004966')
+    assert r[0x9784:0x978c] == bytes.fromhex('98fc028804430008')
+    for p,label in [(0x9784,'record_blast'),(post,'finish_map'),
+                    (0x4a40,'arrive'),(0x4a80,'snapshot'),(0x3fc2,'spawn'),
                     (0x68d8,'release'),(0x7fe8,'plant'),(0x3302,'tick'),
                     (0x49f0,'beam')]:
         struct.pack_into('>HI',r,p,0x4ef9,labels[label])
@@ -90,6 +95,77 @@ ASM = """
 .equ lab,0xffff026c
 .equ grid,0xffff305a
 .equ camp,0xffff0800
+
+/* Only reached on actual detonation, after allocation and removal of
+   the armed bomb. A4 is the actual cell, not the player position. */
+record_blast:
+    tst.w lab
+    bne.s 1f
+    move.l a4,d0
+    subi.l #grid,d0
+    cmpi.l #4000,d0
+    bhs.s 1f
+    move.w d0,breach
+    move.w floor,d0
+    ror.w #4,d0
+    or.w d0,breach
+1:  suba.w #648,a4
+    subi.w #8,d3
+    jmp 0x978c
+
+/* Let $4966 resolve door orientation against original walls first.
+   Replay ONLY $81 cells, never the damage callbacks or timed scenery.
+   Both axes: [-8,+7] relative to centre, excluding the outer rim. */
+finish_map:
+    jsr 0x4966
+    tst.w lab
+    bne.w finished
+    movem.l d0-d6/a0/a2,-(sp)
+    move.w floor,d6
+    ror.w #4,d6
+    moveq #0,d0
+    move.w breach,d0
+    eor.w d6,d0
+    cmpi.w #4000,d0
+    bhs.s done_walls
+    lea grid,a2
+    lea (a2,d0.w),a0
+    suba.w #648,a0
+    divu.w #80,d0
+    move.w d0,d2
+    swap d0
+    subi.w #8,d0
+    subi.w #8,d2
+    moveq #15,d4
+next_row:
+    cmpi.w #1,d2
+    blt.s skip_row
+    cmpi.w #49,d2
+    bge.s break_done
+    moveq #0,d3
+1:  move.w d0,d1
+    add.w d3,d1
+    cmpi.w #1,d1
+    blt.s 2f
+    cmpi.w #79,d1
+    bge.s skip_row
+    cmpi.b #0x81,(a0,d3.w)
+    bne.s 2f
+    clr.b (a0,d3.w)
+2:  addq.w #1,d3
+    cmpi.w #16,d3
+    blo.s 1b
+skip_row:
+    lea 80(a0),a0
+    addq.w #1,d2
+    dbra d4,next_row
+break_done:
+    /* A device placed on former masonry was blocked in the first pass. */
+    bsr put_devices
+done_walls:
+    movem.l (sp)+,d0-d6/a0/a2
+finished:
+    rts
 
 /* d7 = floor; a4 = row; a3 = list; a2 = grid; d6 = packed tag */
 context:
@@ -179,6 +255,12 @@ draw_props:
     moveq #0,d1
     bra.s 1b
 draw_pool:
+    bsr put_devices
+arrive_done:
+    movem.l (sp)+,d0-d7/a0-a6
+    jmp place16
+
+put_devices:
     lea pool,a0
     move.w #nslots-1,d1
 1:  move.w (a0)+,d0
@@ -189,9 +271,7 @@ draw_pool:
     bne.s 2f
     move.b #0x12,(a2,d0.w)
 2:  dbra d1,1b
-arrive_done:
-    movem.l (sp)+,d0-d7/a0-a6
-    jmp place16
+    rts
 
 clear_pool:
     lea pool,a0
