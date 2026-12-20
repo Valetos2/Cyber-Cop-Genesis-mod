@@ -217,6 +217,13 @@ def build(rom):
     r[BASE:BASE+len(code)] = code
     respawn.install(rom, r, S, labels)
     psi.install(r)
+    # The stock Amiga and ST campaigns use the same ambient schedule
+    # already reconstructed for Mission. Keep the two ROM tables independent.
+    bot, mixed, none, slime = 0xa3ea, S['ambient_both36'], 0xb426, 0xa496
+    ambient = [bot]*4 + [mixed]*2 + [none] + [mixed]*5 + [slime]*4
+    assert list(struct.unpack_from('>16I', r, S['mission_ambient'])) == ambient
+    assert list(struct.unpack_from('>16I', r, 0x10b4c)) == [bot]*6 + [none] + [bot]*9
+    struct.pack_into('>16I', r, 0x10b4c, *ambient)
     struct.pack_into('>H', r, 0x18e, sum(x[0] for x in struct.iter_unpack('>H',r[0x200:])) & 65535)
     return bytes(r)
 

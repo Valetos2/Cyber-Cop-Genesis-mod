@@ -1,3 +1,12 @@
+# 38t11 — фоновые противники, 2026-12-20
+
+Графика 1c40b9b. [Original: слизни и потолочные роботы](docs/reverse-engineering/AI38.md#38t11--original-ambient-schedule-and-comparison).
+SHA256 82895f69eaa894f3e40c8a8fc0c0abc4b8eb7123a3efee0b842e1ddaf7e49c2f.
+PASS test_ambient.py (64 выбора и броня 0–4), test_psi_actors.py,
+GX: сравнение всех 54 состояний c 38t10; BIN и 13 IPS, включая откат
+появления слизней поверх 38t11. Дальше: тест на приставке. Обсудить
+контакт слизня: вспышка без урона и потеря слота в лимите. Баланс не меняли.
+
 # 38t11 — край псионики, 2026-12-20
 
 От 5aa0c67. [Расширение панели](docs/reverse-engineering/PSI38.md#38t11--left-edge).
