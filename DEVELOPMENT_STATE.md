@@ -1,3 +1,14 @@
+# Render lab 01 • 2026-12-20 • isolated from wip ff262af
+
+UI intermediate c3bd84d00f50ee7b. Sleep uses plain glyph IDs and $30716;
+$1A0000..1CFFFF held 16 images of 12288 bytes. With mouse, cheats,
+lamps and value overlays removed the net saving is 219030 bytes.
+Options already used $FFBE. On cursor movement update arrow, on action
+overwrite values without blanking; optional rows cleared on layout change.
+GX 15 + 20 stable full-screen comparisons (pad, mouse) identical. Did
+not reproduce CRT flashes in GX; verify on hardware. Unicorn 512 sleep
+frames identical. Next: single-level projection/occlusion and DOS audit.
+
 # 38t13 — дизеринг двуногого робота, 2026-12-20
 
 База wip f086fc4. [Палитры и сборка](docs/reverse-engineering/AI38.md#38t13--level-colours-and-robot-dithering-2026-12-20).
