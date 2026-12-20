@@ -1,5 +1,7 @@
 # v38 test05 — Bomb, робот и обстановка Mission
 
+Проверенный коммит 38t5 в wip: 37b37d5cf0333bfad16ea32145013a36beda17f0.
+
 2026-12-20. База wip 0c31d41eb04faf237574f24964c48d3b27eb87ac.
 [Исследование и проверки](docs/reverse-engineering/BREACH38.md).
 PASS Unicorn: сверены два обработчика Amiga Mission и все 246 объектов
