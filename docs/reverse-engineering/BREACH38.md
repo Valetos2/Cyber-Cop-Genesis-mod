@@ -84,3 +84,15 @@ placed after a first hit. Guard each of the next three bytes by exact
 live beam value $4B; preserve native A5/A4 increments. No SRAM changes.
 PASS Unicorn: python v38/test_beam.py /path/to/v37.bin (active beam,
 repeat hit, blast, broken and intact items, disruptor, travel, Continue).
+
+## 38t4 — lift safety
+
+CONFIRMED 2026-12-20: $97B8 now preserves type $23 (interior panel)
+and $08/$48 (open lift or keypad). Formerly $97C6 branched to the
+same clear as walls. Losing bit 6 on an open door also breaks the
+orientation restored by $9D00. $A4/$E4 and $0C already survived.
+PASS Unicorn: python v38/test_lift_blast.py /path/to/v37.bin.
+All 56 lift assemblies closed/open: nearby scan $9E4A and interaction
+$727C for both panels, external call and door callbacks, level 7
+destination acceptance, travel, cold Continue, return. The harness
+sets interaction positions; it does not walk to inaccessible cabins.

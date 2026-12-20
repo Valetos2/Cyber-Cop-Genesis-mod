@@ -78,7 +78,9 @@ def install(rom, r, symbols, storage):
     # Both damage paths also run on an already broken emitter ($4A).
     assert r[0x97e0:0x97ea] == bytes.fromhex('4beb0001421d421d421d')
     assert r[0xab98:0xaba2] == bytes.fromhex('49ea0001421c421c421c')
+    assert r[0x97b8:0x97c8] == bytes.fromhex('0c0600086e04421360280c06002367f6')
     for p,label in [(0x9784,'record_blast'),(post,'finish_map'),
+                    (0x97b8,'blast_cell'),
                     (0x97e0,'bomb_beam'),(0xab98,'hit_beam'),
                     (0x4a40,'arrive'),(0x4a80,'snapshot'),(0x3fc2,'spawn'),
                     (0x68d8,'release'),(0x7fe8,'plant'),(0x3302,'tick'),
@@ -99,6 +101,18 @@ ASM = """
 .equ lab,0xffff026c
 .equ grid,0xffff305a
 .equ camp,0xffff0800
+
+/* D6 already holds the low six bits. Leave lift panels and the temporary
+   open state of lifts/keypads intact: $9D00 needs bit 6 to close them. */
+blast_cell:
+    cmpi.b #8,d6
+    blo.s 1f
+    beq.s 2f
+    cmpi.b #0x23,d6
+    beq.s 2f
+    jmp 0x97c8
+1:  clr.b (a3)
+2:  jmp 0x97ea
 
 /* Preserve the native end pointers. Never clear a pickup, disruptor
    or unrelated cell on the old path, including past the blast edge. */
