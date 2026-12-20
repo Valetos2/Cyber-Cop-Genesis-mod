@@ -183,3 +183,18 @@ Output SHA-256 9df1104e20d7b1a1c797f87c92fa58c206292ea22f3b187f44c5f5eced94a42f.
   Measured every column in the natural regen run from 0 to 32 on 5F.
 - OPEN: console timing, all modal windows, full ending sequence, real mouse
   comfort. Re-test on hardware before merging. Do not reuse t8 savestates.
+
+## 38t11 — left edge
+
+The 38t10 HUD began at column 33. Column 32 contains the right edge
+of the Genesis viewport: 76543200 on straight rows, not a free black cell.
+Extract ST x256..265, keep deviations from 7654320000 and treat zero
+as transparent over the original Genesis cells. Do this at build time.
+No additional plane or sprites. For 54 states use 18 rows of 8 names
+at E040 (288 bytes per state); restore from 38ADE with a stride of 128.
+149 unique tiles including meter, with unmodified separator tiles reused:
+9220..9FFF and D300..D7BF, after held overlays and before scroll.
+GX: 194 pixels changed at x258..265, y8..93 vs t10 with focus on
+triangle. After Start, x256..319 y0..143 matched Equipment before opening.
+Both campaigns: eight pad actions, 33 meter widths and mouse through
+Power Pack, Flying Lead and low charge. Unicorn test_psi_input.py PASS.

@@ -1,4 +1,4 @@
-"""38t9. Supply the original Atari ST ILGL using CYBER_ILGL."""
+"""38t11. Supply the original Atari ST ILGL using CYBER_ILGL."""
 import os
 import struct
 import subprocess
@@ -75,7 +75,7 @@ psi_init:
     jsr 0x2580
     lea psi_tiles+111*32,a0
     move.w #psi_tiles_end-psi_tiles-111*32,d0
-    move.w #0xd400,d1
+    move.w #0xd300,d1
     jsr 0x2580
     lea 0x38a9e,a0
     jmp 0x4eb8
@@ -108,8 +108,8 @@ psi_publish:
     tst.w shown
     beq.s psi_skip
     clr.w shown
-    lea 0x38ae0,a0
-    moveq #114,d5
+    lea 0x38ade,a0
+    moveq #112,d5
     bsr.w psi_rows
     jsr 0x6738
     lea 0x3440,a1
@@ -139,7 +139,7 @@ psi_bright:
     beq.s psi_meter
     move.w d0,shown
     subq.w #1,d0
-    mulu #252,d0
+    mulu #288,d0
     lea psi_maps,a0
     adda.w d0,a0
     moveq #0,d5
@@ -160,7 +160,7 @@ psi_done:
     rts
 psi_rows:
     move.w #0x8f02,ctrl
-    move.l #0x60420003,d1
+    move.l #0x60400003,d1
     moveq #17,d7
     lea datareg,a6
 psi_row:
@@ -168,7 +168,7 @@ psi_row:
     move.l (a0)+,(a6)
     move.l (a0)+,(a6)
     move.l (a0)+,(a6)
-    move.w (a0)+,(a6)
+    move.l (a0)+,(a6)
     adda.w d5,a0
     addi.l #0x00800000,d1
     dbra d7,psi_row
@@ -433,7 +433,7 @@ psi_leave_head:
 psi_xy:
     .word 146,146,406,167,398,183,414,183,412,245
 psi_version:
-    .ascii "38t10"
+    .ascii "38t11"
     .balign 2
 psi_tiles:
     .incbin "tiles"
