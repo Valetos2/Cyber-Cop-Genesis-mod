@@ -1,0 +1,129 @@
+# Psionics research — 38t8, 2026-12-20
+
+No ROM change. SHA-256 prefixes: Genesis 38t8 4d9ce5ee3a41d178,
+Amiga d2 196078352d87e9c9, Mission 14c7f3a97dc3eb65, ST game.bin
+6bf2063fc28f8dbd, DOS CORP.EXE 63dbd42ce299142e. 68k numbers
+below are hex; DOS CS file offset 1CE30, DS file offset 400.
+This is code behaviour, not a reconstruction from the manual.
+
+## CONFIRMED — dispatch
+
+- Amiga: $501E mode, $5024 -> $8C5A click dispatch every game step,
+  $5028 -> $5B9A meters. Four 16-byte-record tables: $8CD6 base,
+  $8CDA central view, $8CDE equipment/eyes, $8CE2 head. Inclusive
+  rectangles; press +8, release +12. Head $8E8C, logical x153..160
+  y60..69, not raw screen coordinates. $95D4 requires $87B0 and
+  word $18118 >= 30. Switch $8CE6 to $8E9E; clear temporary selection
+  $88D2 and reset eye offsets $9130/$9190/$91F0. Eye handlers
+  $90D2/$9132/$9192. Confirm $91F2, table $9276, exit $922E.
+  Mission uses the same layout: $914C gate, $18364 charge, $8DEE table.
+- ST: $1776 -> $5490 (adds 7 to raw Y), same four tables at $550E,
+  $5512, $5516, $551A. Head $56C4 same logical coordinates; $5D62
+  checks $4FEE and $136CC. $551E -> $56D6, eyes $590A/$5944/$597E,
+  offsets $5942/$597C/$59B6. Confirm $59B8, table $5A52.
+- Both: repeated head click resets, does not close. Triangle x406..440
+  y155..171 always restores Equipment. Any untouched eye cancels for
+  free. Full selection empties PSI, even at a stat limit. Four states
+  per eye 0/4/8/12 (closed/partial/open/partial), next wraps to 0.
+  Only 8 sets the bit. Slot changes do not freeze the world.
+  The central item view changes a separate table; $50D4 restores that
+  table only. Sleep saves the view pointer ($9846/$5FCC) without
+  replacing the head or eye table; sleep checks mouse buttons for
+  wake-up. Death/capture/reinitialization can rebuild the HUD and reset
+  $8CDE/$5516 ($57B4/$2054). No unconditional head toggle.
+- DOS: $23D1 priority order [93D/93F/941/943]. Head DS:BA52 -> $9F2C
+  checks sleep $91E, cooldown $3580, profile $1947 != 2,5 and inactive
+  $357E. Same head bounds; $24A9 adds (128,48). Ignores repeated
+  clicks. $941 B2FC -> BA60; eyes DS:3582..3584 cycle 0/1/2.
+  $A046 triangle: zero in any eye goes directly to $A01C; even
+  cancellation incurs 2048..4095 countdown ($A1 decrements each loop).
+  $A01C restores Equipment; other callers include death $325 and
+  $9F08. Sleep ($822) blocks head, eyes and confirm, retains state.
+  $9D1F saves and restores all four tables. $6EFC takes active flag
+  into account on rebuild. DOS IDs 2,5 are droids; 68k uses a human flag.
+
+### Action index: top + 2 * screen-left + 4 * screen-right (open=1)
+
+| Index | Amiga | ST | Genesis | DOS | Observed action |
+|---|---|---|---|---|---|
+|0|9296|5A72|6A54|A0A5|68k levitation flag; DOS 512 movement updates|
+|1|929E|5A7A|6A5C|A098|body healing (DOS budget 16 + last skill)|
+|2|92A4|5A80|6A62|A0AF|armour +1 up to 4|
+|3|92BA|5A96|6A78|A0C5|armour -1 down to 0|
+|4|92F4|5AD0|6AB2|A01C|68k enemy confusion; DOS exit only|
+|5|92CC|5AA8|6A8A|A0D7|last skill +1 up to 9|
+|6|92E2|5ABE|6AA0|A0EC|last skill -1 down to 0|
+|7|9304|5AE0|6AC2|9F18|area attack, not a guaranteed kill on 68k|
+
+Amiga $87A1 affects gravity at $D6E8, cleared by $C084 (down).
+$A146 heals body parts via $A114, skips some bionics. $18108
+is the armour rating, not a new purchased suit. $18107 is also tested
+on Medi Kit use ($AEAA); DOS $195D participates in healing.
+$87B4 suppresses some attacks, $DF32 randomizes target direction and
+counts $87C8 down from $200 per call, NOT per frame. $A230 uses
+the Stun Bomb routine with $CFB8 terrain processing and damage callback
+$A2D0. Do not copy its tile loop blindly: D2 is overwritten and
+$CFCC tests D1 again instead of D3. DOS $1FD1 clears eligible positive
+actor records (ten slots, abs(dx),abs(dz) < $800). No separate free
+camera or armour timer was found among the eight entries.
+
+## CONFIRMED — charge, drawing and port remnants
+
+Amiga $18118, ST $136CC and Mission $18364 start as $0020 in the
+loaded data, not a per-agent capacity. Amiga $5AAC and ST $22D8 add 1
+at counter multiples of 64, cap 32. Sleep exit adds recovery / 16
+before saturation ($9936/$60BC). Narcotics item $16: Amiga $9FD4,
+ST $678C, Genesis $73F2. DOS table file $B7F0 entry $16 points
+straight at consume ($A15B), not a direct cooldown reset.
+
+Amiga $5B9A/$5BC2 and ST $23C6/$23EE draw energy and power from
+$1810E/$1810A and $136C2/$136BE even with eyes open. The PSI word
+is not the right meter input. ST moves plane bits under the label;
+the 32-pixel power meter remains driven by suit charge. DOS $9CCA
+reads $195F for the right gauge; $3580 is a separate countdown.
+
+Amiga $63D0 resource 10 (D2 ADF $3BC00), ST ILGL: skip 34 bytes,
+PackBits, four 40-byte planes per 320-pixel scanline. First three
+planes retained, bases $6AB60 and $6A540, strides 40 and 120 bytes.
+Panel x256 y3 64x133 incl. PSIONICS. Top sprites x208 y64,80,96
+32x16; paired lower x208/224 y0,16,32 16x16. Palette $1228C / $EB8A.
+DOS VGA $2701 reads CORPRTN4.DAT into VRAM $4048; four bytes per
+8 pixels at file (SI-$4048)*4. $69B2 64x130; $769A + 64*n top,
+$759A/$761A + 32*n lower. Palette DS:3E8D. The 130 rows are identical
+to rows 3..132 of the 68k panel. The separate eye frames match too.
+These are resource extractions, not full emulator screenshots.
+
+Genesis: startup $32A -> $221A -> $22DE sets $FFFF2A34 to 32.
+$32E0 regen on ($FFFF29AC & 63) == 0. $70BE wake adds
+min(31, counter >> 8), counter increments by 2 per sleep update.
+$72AC Use -> $734E + 22*4 -> $73F2. Even counter and intact item:
+set 32, sound $33, no consumption. Odd or broken: $7220 consumes,
+$ACFE applies damage (2 in test with no invulnerability), sound $35.
+$6DB0 gate; $68F6/$6930/$696A eyes; $69A4 selector, table $6A34.
+DO NOT enter directly. Writes to ROM at $692E; $5018 blitter still
+uses ST addresses including $6A708 and $78120, no safe restoration
+table at $69E4. Values $FFFF2A24 armour / $FFFF2A23 healing skill.
+$763C already shares the area weapon code. Inventory UI $33F8 reads
+$FFFF2A26; $3406 uses 512 units for 32 pixels at VRAM name $E944.
+HUD CRAM indices 0..7 match the ST palette at 3 bits per component.
+
+## Tests and design (not implemented)
+
+- Unicorn M68000 and x86-16: injected clicks, graphics calls stubbed.
+  64 68k states per system and 27 DOS states including cancellation;
+  traced dispatch, not every effect in full gameplay. Tested 68k
+  threshold, repeated head, right meter read; DOS sleep guard.
+- `python v38/test_psi.py v37.bin test07.gs1` for the private 4F case:
+  verified Use (good/broken x parity), boot word, regen and sleep math,
+  password and SRAM comparison with 0,1,29,30,31,32 in both campaigns.
+- Proposal: separate panel state, substitute PSI << 4 at $33F8 only
+  while open, invalidate both gauges on transitions. Preserve all
+  equipment, the current slot, unrelated windows and suit consumers.
+  Save only 0..32 at odd bus $201FD7 (+$2000 Mission), extend X21
+  $F7C -> $F7D with existing checksum. Default 32 on legacy loads,
+  reject values >32, reset temporary UI. Lab stays excluded.
+  Keep passwords unchanged: byte 10 bit 0 already selects campaign;
+  writer $8FAA..$92BC leaves only four apparent gaps (0:1, 2:1, 9:2,
+  10:1), fewer than six bits. Do not assume gaps are decoder-safe.
+- OPEN: live changes during sleep/modal redraws, rendering in all
+  Genesis palettes and modes, real hardware. Existing game unchanged.

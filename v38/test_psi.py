@@ -1,0 +1,64 @@
+"""From repo root: python v38/test_psi.py v37.bin test07.gs1 (4F).
+Read-only baseline for 38t8, not desired behaviour of a future port.
+"""
+import sys
+from pathlib import Path
+from test_storage import ROM, INV, machine, new, load, save, resume, rd, w, run
+
+RAM = Path(sys.argv[2]).read_bytes()[0x2478:0x12478]
+PSI, TICK = 0xffff2a34, 0xffff29ac
+assert int.from_bytes(ROM[0x73a6:0x73aa], 'big') == 0x73f2
+
+
+def drug(raw, tick):
+    c = machine(0)
+    c.mem_write(0xffff0000, RAM)
+    w(c, 0xffff0106, 0, 1)
+    w(c, INV+9, raw, 1)
+    w(c, 0xffff2740, 9)
+    w(c, 0xffff21ba, raw)
+    w(c, PSI, 7)
+    w(c, TICK, tick)
+    w(c, 0xffff2a24, 3)
+    for i in range(10):
+        w(c, 0xffff2f92+8*i, 0)
+    run(c, 0x72ac)
+    damage = sum(rd(c, 0xffff2f92+8*i) for i in range(10))
+    return rd(c, PSI), raw in c.mem_read(INV, 52), damage, rd(c, 0xffff7d1c)
+
+
+assert drug(22, 0) == (32, True, 0, 0x33)
+for pair in ((22, 1), (86, 0), (86, 1)):
+    assert drug(*pair) == (7, False, 2, 0x35)
+print('PASS Use: item 22, both parities, working and broken')
+
+c = machine(0)
+run(c, 0x22ae, 0x22e6)
+assert rd(c, PSI) == 32
+for value in range(33):
+    for tick in (0, 1, 63, 64, 65, 128):
+        w(c, PSI, value)
+        w(c, TICK, tick)
+        run(c, 0x32e0)
+        assert rd(c, PSI) == min(32, value + (tick % 64 == 0))
+    for n in (0, 127, 128, 129, 256, 511, 4096):
+        w(c, PSI, value)
+        w(c, 0xffff20e4, n*2)
+        run(c, 0x70be, 0x7104)
+        assert rd(c, PSI) == min(32, value + min(31, n//128))
+print('PASS initial value, counter boundaries and sleep exit')
+
+for camp in (0, 1):
+    pairs = []
+    for value in (0, 1, 29, 30, 31, 32):
+        c = new(camp)
+        load(c, 0)
+        w(c, PSI, value)
+        run(c, 0x8faa)
+        password = bytes(c.mem_read(0xffff25b4, 24))
+        sram = save(c)
+        pairs.append((password, sram))
+    assert len(set(pairs)) == 1
+    # The minimal resume harness deliberately skips boot initialization.
+    assert rd(resume(camp, sram, 0), PSI) == 0
+print('PASS no PSI-dependent changes in passwords or SRAM for either campaign')
