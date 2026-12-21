@@ -27,12 +27,14 @@ class Update(Patch):
 .equ enabled,0xffff0200
 
 /* The ordinary consumer still snapshots relative motion and button edges
-   in one critical section. Hold the previous preview until it has applied
-   both axes, including the fractional remainders. */
+   in one critical section. Retain the base for a VBlank that interrupts
+   the consumer while it is updating the axes and their remainders. */
 session16:
  clr.w valid
  jmp 0x18436c
 take16:
+ move.l 0xffff01a4,0xffff0f8a
+ move.l 0xffff01bc,0xffff0f8e
  st consuming
  jmp 0x184826
 moved16:
@@ -46,13 +48,13 @@ finish16:
    No VDP access here. Build the first SAT record for the next flyback. */
 poll16:
  jsr 0x18013c
- tst.b consuming
- bne.w done16
  moveq #0,d5
  move.b valid,d5
  sf valid
  move.l 0xffff0184,d0
  or.l 0xffff0188,d0
+ bne.s moving16
+ tst.b consuming
  bne.s moving16
  /* Net zero after a reversal must repaint the committed position once. */
  subq.b #1,d5
@@ -72,35 +74,22 @@ prepare16:
  add.w d1,d1
  lea 0x18d000,a1
  move.w (a1,d1.w),d1
- move.w 4(a0),d2
- move.w 6(a0),d3
- move.w 0xffff0186,d0
- beq.s y16
- muls.w d1,d0
- moveq #0,d4
- move.w 28(a0),d4
- add.l d4,d0
- asr.l #3,d0
- add.w d0,d2
- bpl.s 1f
- moveq #0,d2
-1: cmpi.w #319,d2
- ble.s y16
- move.w #319,d2
-y16:
- move.w 0xffff018a,d0
- beq.s shape16
- muls.w d1,d0
- moveq #0,d4
- move.w 30(a0),d4
- add.l d4,d0
- asr.l #3,d0
- sub.w d0,d3
- bpl.s 2f
- moveq #0,d3
-2: cmpi.w #223,d3
- ble.s shape16
- move.w #223,d3
+ tst.b consuming
+ beq.s current16
+ /* Apply the in-flight snapshot first, including its clamp. A second
+    poll after a fast reversal then starts from exactly that endpoint. */
+ lea 0xffff0f8a,a1
+ movem.w (a1),d2-d3
+ movem.w 4(a1),d6-d7
+ lea 0xffff0230,a0
+ bsr.w step16
+ bra.s delta16
+current16:
+ movem.w 4(a0),d2-d3
+ movem.w 28(a0),d6-d7
+delta16:
+ lea 0xffff0184,a0
+ bsr.w step16
 shape16:
  move.w 0xffff29c4,d4
  cmpi.l #0x2106,mode
@@ -132,6 +121,39 @@ record16:
  move.w d2,(a1)
  move.b d5,valid
 done16: rts
+step16:
+ move.w 2(a0),d0
+ beq.s y16
+ muls.w d1,d0
+ moveq #0,d4
+ move.w d6,d4
+ add.l d4,d0
+ move.w d0,d6
+ andi.w #7,d6
+ asr.l #3,d0
+ add.w d0,d2
+ bpl.s 1f
+ moveq #0,d2
+1: cmpi.w #319,d2
+ ble.s y16
+ move.w #319,d2
+y16:
+ move.w 6(a0),d0
+ beq.s stepped16
+ muls.w d1,d0
+ moveq #0,d4
+ move.w d7,d4
+ add.l d4,d0
+ move.w d0,d7
+ andi.w #7,d7
+ asr.l #3,d0
+ sub.w d0,d3
+ bpl.s 2f
+ moveq #0,d3
+2: cmpi.w #223,d3
+ ble.s stepped16
+ move.w #223,d3
+stepped16: rts
 
 /* Z set when mouse pointer is active. Do not steal sleep's pad cursor,
    the lift's locked pointer, or the aiming sprite in mouselook. */

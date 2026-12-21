@@ -78,5 +78,31 @@ def check(before,after):
         run(b,preview)
         assert not any(read(b,0xf88,1))
     print('idle, device, menu, pad ownership and lift lock gates OK')
+    # Interrupt between the commit of X and Y. The preview must follow
+    # a reference which finished consumption and then took the next batch.
+    for i in range(450):
+        x,y=rng.randrange(320),rng.randrange(224)
+        dx,dy=rng.randrange(-400,401),rng.randrange(-400,401)
+        dx2,dy2=rng.randrange(-90,91),rng.randrange(-90,91)
+        fx,fy=rng.randrange(8),rng.randrange(8)
+        for u in (a,b):
+            word(u,0x26b8,0x2106,4)
+            word(u,0x1a2,i%9)
+            word(u,0x1a4,x)
+            word(u,0x1a6,y)
+            word(u,0x1bc,fx)
+            word(u,0x1be,fy)
+            word(u,0x184,dx,4)
+            word(u,0x188,dy,4)
+            run(u,0x184826 if u is a else patch.symbols['take16'])
+            run(u,0x18347e,0x1834e0 if u is a else 0x1834ae)
+            word(u,0x184,dx2,4)
+            word(u,0x188,dy2,4)
+        run(b,preview)
+        run(a,0x184826)
+        run(a,0x18347e,0x1834e0)
+        run(a,0x183818)
+        assert read(a,0x29c8,8)==read(b,0xf80,8),(i,x,y,dx,dy,dx2,dy2)
+    print('450 interrupted updates including edge reversals OK')
 
 if __name__=='__main__':check(*sys.argv[1:3])
