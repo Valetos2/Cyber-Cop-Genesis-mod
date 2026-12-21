@@ -132,10 +132,200 @@ streams19:
             assert self.src[entry+b-a:entry+b-a+2]==b'\x4e\xf9'
             self.r[a:b]=self.src[entry:entry+b-a]
 
+    def trim(self):
+        # Pixel bounds for 60 poses. The normal sprite entry still performs
+        # clipping, occlusion, targeting and both odd-pixel edges.
+        tables=catalog(self.src)
+        rows=bytearray()
+        for i in [*range(135,165),*range(253,283)]:
+            cols=[decode(self.src,p)[0] for p in tables[i][1]]
+            assert len(cols)==32 and all(len(s)==100 for s in cols)
+            hits=[[y for y,c in enumerate(s) if c&mask] for s in cols for mask in (240,15)]
+            rows.extend(min(z,default=100) for z in hits)
+            rows.extend(max(z,default=-1)+1 for z in hits)
+        bounds=self.add(rows)
+        self.asm(f"""
+| Scratch after sort. L[u] = 2 * number of samples BEFORE source row u.
+| With repeats, count whole runs. For each cut save both source and
+| destination offsets. A6, D6, A3 live at $1A6066.
+.equ lower,0xffff0900
+.equ srcskip,0xffff0980
+.equ dstskip,0xffff0a80
+.equ rows19,0xffff0b80
+.equ funcs,0xffff0b84
+clip19:
+ cmpi.w #7,d6
+ bcs.w native19
+ move.w 0xffff40b8,d5
+ cmpi.w #25,d5
+ bcs.w native19
+ cmpi.w #126,d5
+ bhi.w native19
+ movea.l 264(sp),a1
+ cmpi.w #64,18(a1)
+ bne.w native19
+ cmpi.w #98,20(a1)
+ bhi.w native19
+ move.w 32(a1),d2
+ subi.w #135,d2
+ cmpi.w #30,d2
+ bcs.s in19
+ subi.w #118,d2
+ cmpi.w #30,d2
+ bcc.w native19
+ addi.w #30,d2
+in19:
+ lsl.w #7,d2
+ lea {bounds},a2
+ adda.w d2,a2
+ cmpa.l #0x1a6080,a0
+ beq.s down19
+ cmpa.l #0x1a640a,a0
+ bne.w native19
+
+| Enlarged. Each visible run consumes exactly one source row.
+ lea run19(pc),a4
+ move.l a4,funcs
+ lea 4(sp),a4
+ move.l a4,rows19
+ move.w (sp),d5
+ subq.w #1,d5
+ move.w 2(sp),d7
+ lea lower,a5
+ moveq #0,d0
+ moveq #0,d1
+ move.w d7,d3
+ bra.s skip19
+lead19:
+ move.b d0,(a5)+
+skip19:
+ dbra d3,lead19
+ lea srcskip,a1
+runloop19:
+ move.b d0,(a5)+
+ move.w d7,(a1)
+ move.w d1,256(a1)
+ sub.w (a4)+,d1
+ addq.w #1,d7
+ addq.l #2,a1
+ addq.w #2,d0
+ dbra d5,runloop19
+ bra.s fill19
+
+| Reduced. Use actual increments, including the first clipped delta.
+down19:
+ lea shrink19(pc),a4
+ move.l a4,funcs
+ lea 0xffff418e,a4
+ move.l a4,rows19
+ lea lower,a5
+ lea srcskip,a1
+ moveq #0,d0
+ moveq #0,d7
+ moveq #0,d1
+small19:
+ move.w d7,(a1)
+ move.w d1,256(a1)
+ addq.l #2,a1
+ addq.w #4,d1
+ move.w (a4)+,d3
+ add.w d3,d7
+ tst.w d0
+ bne.s 1f
+ addq.w #1,d3
+1: subq.w #1,d3
+ bmi.s 3f
+2: move.b d0,(a5)+
+ dbra d3,2b
+3: addq.w #2,d0
+ dbra d5,small19
+fill19:
+ cmpa.l #lower+101,a5
+ bcc.s ready19
+ move.b d0,(a5)+
+ bra.s fill19
+native19:
+ jmp 0xe8f4
+
+ready19:
+ movea.l a2,a0
+pixel19:
+ move.w (a6)+,d0
+ move.w (a6)+,d1
+ moveq #0,d4
+ moveq #0,d5
+ move.b (a0,d0.w),d4
+ cmp.b (a0,d1.w),d4
+ bls.s 1f
+ move.b (a0,d1.w),d4
+1: move.b 64(a0,d0.w),d5
+ cmp.b 64(a0,d1.w),d5
+ bcc.s 2f
+ move.b 64(a0,d1.w),d5
+2: lea lower,a5
+ move.b (a5,d4.w),d4
+ move.b (a5,d5.w),d5
+ sub.w d4,d5
+ ble.w next19
+ lsr.w #1,d5
+ subq.w #1,d5
+ moveq #0,d2
+ bclr #0,d0
+ beq.s 3f
+ addq.w #8,d2
+3: bclr #0,d1
+ beq.s 4f
+ addq.w #4,d2
+4: movea.l 0xffff40ba,a5
+ add.w d0,d0
+ add.w d1,d1
+ movea.l (a5,d0.w),a1
+ movea.l (a5,d1.w),a2
+ cmpa.l a1,a2
+ bne.s 5f
+ cmpi.w #8,d2
+ beq.s 5f
+ addi.w #16,d2
+5: lea srcskip,a5
+ move.w (a5,d4.w),d7
+ adda.w d7,a1
+ adda.w d7,a2
+ lea 256(a5),a5
+ adda.w (a5,d4.w),a3
+ movea.l rows19,a4
+ adda.w d4,a4
+ movea.l funcs,a5
+ movea.l (a5,d2.w),a5
+ moveq #0,d0
+ move.w #240,d2
+ moveq #15,d3
+ jsr (a5)
+next19:
+ movea.l 0xffff440e,a3
+ addq.l #1,a3
+ move.w a3,d0
+ andi.w #3,d0
+ bne.s 6f
+ lea 508(a3),a3
+6: move.l a3,0xffff440e
+ dbra d6,pixel19
+ jmp 0x1a606e
+| HH, HL, LH, LL; then shared high, packed, unused, shared low.
+| Run kernels entered immediately after the native range setup.
+shrink19:
+ .long 0x1a6096,0x1a60d8,0x1a6114,0x1a6156
+ .long 0x1a61c4,0x1a6192,0,0x1a61e8
+run19:
+ .long 0x1a663a,0x1a688e,0x1a6adc,0x1a6d30
+ .long 0x1a71b6,0x1a6f78,0,0x1a73e4
+""")
+        self.link(0x1a6066,'clip19')
+
 def build(src,dst,variants=()):
     r=Path(src).read_bytes()
     a=Update(r)
     a.direct('--all' in variants)
+    a.trim()
     assert a.r[a.pc:END]==fill(a.pc,END)
     assert a.r[0x200000:0x220000]==r[0x200000:0x220000]
     a.word(398,sum(t for t, in struct.iter_unpack('>H',a.r[512:]))&65535)
