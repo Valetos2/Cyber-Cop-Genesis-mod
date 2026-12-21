@@ -16,4 +16,20 @@ def slider(before,after):
             assert np.array_equal(fixed[:21],orig[:21])
         assert not np.array_equal(frame(b,2,10)[:21,112:],frame(b,1,14)[:21,112:])
     print('both states, with and without mouse; actual slider still present')
-if __name__=='__main__':slider(*sys.argv[1:3])
+
+def sentinel(rom):
+    from unicorn.m68k_const import UC_M68K_REG_A1,UC_M68K_REG_A7
+    u=machine(rom)
+    for pc in (0xb87e,0xcefa,0xcf6a):
+        for addr in (0xffff6bc8-44,0xffff6bc8):
+            u.reg_write(UC_M68K_REG_A1,addr)
+            u.reg_write(UC_M68K_REG_A7,0xfffffe00)
+            u.mem_write(0xfffffe00,bytes.fromhex('001efff0'))
+            u.mem_write(addr,bytes.fromhex('ffff6c22'))
+            u.emu_start(pc,0x1efff0,count=20)
+            assert u.mem_read(addr,4)==bytes.fromhex('ffff6c22' if addr==0xffff6bc8 else 'ffff0000')
+    print('3 marker writers, last and penultimate record OK')
+
+if __name__=='__main__':
+    slider(*sys.argv[1:3])
+    sentinel(sys.argv[2])

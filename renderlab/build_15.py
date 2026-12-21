@@ -47,10 +47,24 @@ stay: jmp 0x1f2a24
 """)
         self.link(0x1f29d2,'removed15')
 
+    def sentinel(self):
+        # The 120th 44-byte record is legal. The optional empty marker
+        # *after* it is not: 6BC8 is the next dynamic-object pointer.
+        self.asm("""
+end_record:
+ cmpa.l #0xffff6bc8,a1
+ beq.s 1f
+ clr.w 2(a1)
+1: rts
+""")
+        for p in (0xb87e,0xcefa,0xcf6a):
+            assert self.r[p:p+8]==bytes.fromhex('337c000000024e75')
+            self.link(p,'end_record')
+
 def build(source,out,white=False):
     a=Update(Path(source).read_bytes())
     a.slider()
-    #EXTRA
+    a.sentinel()
     assert a.r[a.pc:END]==fill(a.pc,END)
     assert a.r[0x200000:0x220000]==Path(source).read_bytes()[0x200000:0x220000]
     a.word(398,sum(t for t, in struct.iter_unpack('>H',a.r[512:]))&65535)
