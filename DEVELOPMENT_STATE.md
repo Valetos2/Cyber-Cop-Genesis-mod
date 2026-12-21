@@ -1,5 +1,7 @@
 # 38t23 • Тестирование 38t22 и Atlas 42 • 22.12.2026
 
+Проверенный код 38t23 в wip 4e4ec72f2eaccc68bceaca1af88f7fe4e2f111c1.
+
 База wip с кодом 38t22 2a2e845, промежуточный снимок 2cd9fdc.
 [Сборка, адреса, условия и результаты](docs/reverse-engineering/TEST_38T23.md).
 Из 38t22 → SHA-256 a7b44ab3ab5d4b54928d00ca55ad0f89aa7f5fbad2270c3d96d18c8d38fa540b.
