@@ -7,7 +7,9 @@ from unicorn.m68k_const import UC_CPU_M68K_M68000,UC_M68K_REG_PC,UC_M68K_REG_A7,
 from build_lab import F
 
 def floors(rom):
-    assert hashlib.sha256(rom).hexdigest()=='88c8a9e7e2c2719ac085b6dd2a1ebca8283ec4fad9e336ced46d38ebb4de9f57'
+    assert hashlib.sha256(rom).hexdigest() in (
+        '88c8a9e7e2c2719ac085b6dd2a1ebca8283ec4fad9e336ced46d38ebb4de9f57',
+        'e7398e642917857874b121b032ae808b1d48521fa92668af4bf129bf8dc90de0')
     for c in range(2):
         for f in range(16):
             u=Uc(UC_ARCH_M68K,UC_MODE_BIG_ENDIAN)
