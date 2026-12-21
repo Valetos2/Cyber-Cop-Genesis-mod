@@ -159,12 +159,114 @@ fallback:
 """)
         self.link(0x3eb0,'sort18')
 
+    def corners(self):
+        # $D354..$D450 only: the four vertical edges of the same height.
+        # Full x and z keys. The sorter reuses this space AFTER projection.
+        self.asm("""
+clear18:
+ movem.l d0/a0,-(sp)
+ lea 0xffff0900,a0
+ moveq #-1,d0
+ .set slot,0
+ .rept 64
+ move.w d0,slot(a0)
+ .set slot,slot+16
+ .endr
+ movem.l (sp)+,d0/a0
+ jmp 0x2f45e4
+corner18:
+ move.w 8(a0),d2
+ move.w 12(a0),d3
+ move.w d2,d4
+ lsr.w #6,d4
+ add.b 12(a0),d4
+ andi.w #63,d4
+ lsl.w #4,d4
+ lea 0xffff0900,a4
+ adda.w d4,a4
+ cmp.w (a4),d2
+ bne.s new18
+ cmp.w 2(a4),d3
+ bne.s new18
+ movem.w 4(a4),d0-d1/d6-d7
+| $183082 always clears N, even if projected Y is negative.
+ moveq #0,d4
+ rts
+new18:
+ move.w d2,(a4)
+ move.w d3,2(a4)
+ move.l a4,-(sp)
+ jsr 0x4c86
+ movea.l (sp)+,a4
+ movem.w d0-d1/d6-d7,4(a4)
+ rts
+""")
+        self.link(0x3b7c,'clear18')
+        for p in (0xd36e,0xd3ac,0xd3f2,0xd432):
+            assert self.src[p:p+6].hex()=='4eb900004c86'
+            self.link(p,'corner18',True)
+
+    def frustum(self):
+        # Centre transform in exactly the same 8.8 coordinates as $F2D38.
+        # For PAN a corner must satisfy |X| <= 3Z/8 to enter the viewport.
+        # A half cell projects onto either plane by at most
+        # 128*sqrt(2)*sqrt(1+(3/8)^2) < 194. Keep 204 plus a near guard.
+        self.asm("""
+filter18:
+ btst #0,0xffff0f01
+ bne.s accept18
+ move.w 8(a0),d2
+ sub.w 0xffff2622,d2
+ addi.w #128,d2
+ move.w 12(a0),d0
+ sub.w 0xffff2626,d0
+ addi.w #128,d0
+ move.w d0,d1
+ move.w d2,d3
+ move.w 0xffff260c,d4
+ lea 0x11508,a1
+ move.w (a1,d4.w),d5
+ muls.w d5,d1
+ muls.w d5,d3
+ lea 256(a1),a1
+ move.w (a1,d4.w),d5
+ muls.w d5,d0
+ muls.w d5,d2
+ add.l d3,d0
+ add.l d0,d0
+ swap d0
+ cmpi.w #288,d0
+ blt.s accept18
+ sub.l d1,d2
+ add.l d2,d2
+ swap d2
+ tst.w d2
+ bpl.s 1f
+ neg.w d2
+1:
+ move.w d0,d1
+ lsr.w #1,d0
+ lsr.w #3,d1
+ sub.w d1,d0
+ addi.w #204,d0
+ cmp.w d0,d2
+ bhi.s reject18
+accept18:
+ movea.l 0xffff5724,a1
+ jmp 0xcf08
+reject18:
+ rts
+""")
+        self.link(0xf323c,'filter18')
+
 def build(src,dst,variants=()):
     r=Path(src).read_bytes()
     a=Update(r)
     a.options()
     a.seam()
     a.sort()
+    a.corners()
+    a.frustum()
     assert a.r[a.pc:END]==fill(a.pc,END)
     assert a.r[0x200000:0x220000]==r[0x200000:0x220000]
     a.word(398,sum(t for t, in struct.iter_unpack('>H',a.r[512:]))&65535)
