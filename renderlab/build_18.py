@@ -87,11 +87,84 @@ seam18:
 """)
         self.link(0x1ac120,'seam18')
 
+    def sort(self):
+        # The world list is usually near-first. Moving the entire prefix
+        # on each far insert costs more than drawing some whole faces.
+        # 64 bins, up to 144 nodes, signed full-word compare even at extremes.
+        self.asm("""
+sort18:
+ movem.l d0-d5/a0-a6,-(sp)
+ lea 0xffff4fd8,a4
+ movea.l 0xffff4fd4,a5
+ move.l a5,d0
+ sub.l a4,d0
+ cmpi.l #56,d0
+ bcs.w fallback
+ cmpi.l #576,d0
+ bhi.w fallback
+ lea 0xffff0900,a6
+ movea.l a6,a2
+ moveq #0,d0
+ .rept 32
+ move.l d0,(a2)+
+ .endr
+ move.w #128,d4
+| Read from the last item; insert BEFORE ties, keeping original order.
+item:
+ movea.l -(a5),a3
+ move.w (a3),d2
+ moveq #0,d0
+ tst.w d2
+ bmi.s bin
+ move.b (a3),d0
+ addq.w #1,d0
+ cmpi.w #63,d0
+ bls.s exact
+ moveq #63,d0
+exact:
+ add.w d0,d0
+bin:
+ lea (a6,d0.w),a0
+chain:
+ move.w (a0),d1
+ beq.s link
+ cmp.w 2(a6,d1.w),d2
+ bge.s link
+ lea (a6,d1.w),a0
+ bra.s chain
+link:
+ move.w d4,(a0)
+ move.w d1,(a2)+
+ move.w d2,(a2)+
+ move.l a3,(a2)+
+ addq.w #8,d4
+ cmpa.l a4,a5
+ bhi.s item
+ lea 128(a6),a0
+ moveq #63,d5
+bucket:
+ move.w -(a0),d0
+ beq.s advance
+emit:
+ move.l 4(a6,d0.w),(a4)+
+ move.w (a6,d0.w),d0
+ bne.s emit
+advance:
+ dbra d5,bucket
+ movem.l (sp)+,d0-d5/a0-a6
+ rts
+fallback:
+ movem.l (sp)+,d0-d5/a0-a6
+ jmp 0xf2cba
+""")
+        self.link(0x3eb0,'sort18')
+
 def build(src,dst,variants=()):
     r=Path(src).read_bytes()
     a=Update(r)
     a.options()
     a.seam()
+    a.sort()
     assert a.r[a.pc:END]==fill(a.pc,END)
     assert a.r[0x200000:0x220000]==r[0x200000:0x220000]
     a.word(398,sum(t for t, in struct.iter_unpack('>H',a.r[512:]))&65535)
