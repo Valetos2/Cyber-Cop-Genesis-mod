@@ -59,8 +59,8 @@ display23:
     def psi(self):
         self.r[0x1f9635]=0x1f9658-0x1f9636
         self.r[0x1f973c]=4
-        # The Eye handler at 6AC2 already enters 763C. Preserve its flash until
-        # the same palette upload as the inventory item, including at low HP.
+        # The Eye handler at 6AC2 already enters 763C and triggers the native
+        # Eye flash. Only panic needs an additional Stun palette invocation.
         sfx,channel=struct.unpack_from('>HH',self.src,0xf9cf2+4*13)
         assert (sfx,channel)==(42,1)
         self.asm(f"""
@@ -118,8 +118,7 @@ use23:
  bne.w done23
  move.w d7,d0
  jsr 0x8f4a
- move.w d7,d0
-| 8F4A may clobber D7. The caller selected the original hologram.
+| Recheck selection after opening Scanman.
  move.w selected,d0
  lea inv,a0
  move.b (a0,d0.w),d0
@@ -201,11 +200,9 @@ done23:
  rts
 
 | Native 5402 chose either a B transition or the direction handler.
-| On release over Use do both, exactly once, with the original D7.
+| A new direction on a B edge at Use gets a turn in the same tick.
 action23:
  movea.l 0xffff202a,a1
- btst #4,d7
- beq.s dispatch23
  cmpi.w #7,2(a1)
  bne.s dispatch23
  move.w 0xffff0006,d0
@@ -376,8 +373,8 @@ savewake23:
  jmp 0x1f27ea
 savetime23:
  bsr.w save23
- lea 0xdfc8,a0
- jmp 0xf715a
+ clr.b 0xffff0118
+ jmp 0xf7154
 save23:
  movem.l d0-d4/a0,-(sp)
  move.w sr,-(sp)
@@ -464,7 +461,7 @@ reset23:
 """)
         assert self.pc<=0x1e4000 and set(self.src[0x1e3400:self.pc])=={34}
         self.pc=saved
-        for p,k in [(0x1852a4,'reset23'),(0x185d06,'savefront23'),(0x709a,'savewake23'),(0xf7154,'savetime23')]:
+        for p,k in [(0x1852a4,'reset23'),(0x185d06,'savefront23'),(0x709a,'savewake23'),(0xf6ffa,'savetime23')]:
             self.link(p,k)
     def world(self):
         # The eight stock lists meet at half octants. Patch their interior
@@ -477,16 +474,24 @@ reset23:
             seen=set(orders[((i+4)&63)>>3])
             rays=[(trig[j],trig[j+128]) for j in range(8*i,8*i+8)]
             points=[(x,z) for z in range(-13,14) for x in range(-13,14)
-                    if x*x+z*z<196 and (x,z) not in seen
-                    and any(abs(x*b-z*a)*256<=98*(x*a+z*b)+385*(abs(a)+abs(b)) for a,b in rays)]
+                    if 16<=x*x+z*z<196 and (x,z) not in seen
+                    and any(x*a+z*b>2*32768 and abs(x*b-z*a)*256<=98*(x*a+z*b)+385*(abs(a)+abs(b)) for a,b in rays)]
             roots.append(self.add(b''.join(struct.pack('>hH',x-z*80,(x*256+z)&65535)
                 for x,z in sorted(points,key=lambda p:p[0]**2+p[1]**2))+b'\x7f\xff'))
+        assert all(self.r[p:p+2]==b'\x7f\xff' for i,p in enumerate(roots) if (i&7) not in (3,4,5))
         fringe=self.add(struct.pack('>64I',*roots))
         self.asm(f"""
 fringe23:
  jsr 0xf2d88
  cmpi.w #0x102,0xffff026c
  beq.s 2f
+ move.l d0,-(sp)
+ move.w 0xffff260c,d0
+ andi.w #112,d0
+ subi.w #48,d0
+ cmpi.w #32,d0
+ movem.l (sp)+,d0
+ bhi.s 2f
  movem.l d0-d7/a0-a6,-(sp)
  move.w 0xffff2622,d4
  andi.w #0xff00,d4
@@ -505,10 +510,7 @@ fringe23:
 1: movem.l (sp)+,d0-d7/a0-a6
 2: rts
 other23:
- tst.w d5
- bne.s 1f
- jmp 0x2f4574
-1: move.b d2,d0
+ move.b d2,d0
  andi.b #0xbf,d0
  cmpi.b #0x84,d0
  bne.s 2f
@@ -573,12 +575,12 @@ limit23:
 | static map mask off. The live wall tests remain active throughout.
 breach23:
  cmp.w d0,d1
- bne.s usable23
+ bne.w usable23
  moveq #0,d1
  move.w 0xffff1ba0,d1
  andi.w #4095,d1
  cmpi.w #4000,d1
- bhs.s unsafe23
+ bhs.w unsafe23
  divu.w #80,d1
  moveq #50,d2
  sub.w d1,d2
@@ -593,9 +595,17 @@ breach23:
  move.w (a0,d3.w),d4
  lea 256(a0),a0
  move.w (a0,d3.w),d5
+ move.w d1,d3
+ muls.w d5,d3
+ move.w d2,-(sp)
  muls.w d4,d1
  muls.w d5,d2
  add.l d2,d1
+ move.w (sp)+,d2
+ muls.w d4,d2
+ sub.l d2,d3
+ add.l d3,d3
+ swap d3
  add.l d1,d1
  swap d1
  tst.w d4
@@ -613,30 +623,173 @@ breach23:
  sub.w d4,d1
  cmp.w 0xffff0f0c,d1
  bgt.s usable23
+| Horizontal separation from the PAN half-cone. Use 1/2 for the
+| 3/8 slope to include clipping and rounding. Tilt uses depth only.
+ btst #0,0xffff0f01
+ bne.s unsafe23
+ asr.w #1,d2
+ add.w d4,d2
+ tst.w d3
+ bpl.s 3f
+ neg.w d3
+3: cmp.w d2,d3
+ bgt.s usable23
 unsafe23: jmp 0x3a88d8
 usable23: jmp 0x3a883e
 """)
         self.link(0x2f447e,'fringe23',True)
         self.word(0x2f4558,0x6610)
-        self.link(0x2f456a,'other23')
+        self.word(0x2f456a,0x4a45)
+        self.word(0x2f456c,0x6706)
+        self.link(0x2f456e,'other23')
         self.link(0x30bdce,'extra23')
         self.link(0x1a5006,'limit23')
         self.link(0x3a8838,'breach23')
 
-    def install(self):
+    def ground(self):
+        # $12 floor pickup only. Project the base once instead of separately
+        # truncating centre and half-height. The stock column scaler skips
+        # its end row when the step is exact (heights 4,8,16,32).
+        self.asm("""
+floor23:
+ move.w d0,24(a0)
+ cmpi.w #0x12,2(a0)
+ bne.s 2f
+ cmpi.l #0xed7c,78(a0)
+ bne.s 2f
+ cmpi.w #128,d7
+ blt.s 2f
+ cmpi.w #4,d0
+ blt.s 2f
+ movem.l d1-d2,-(sp)
+ move.w 0xffff2624,d1
+ ext.l d1
+ lsl.l #8,d1
+ divs.w d7,d1
+ neg.w d1
+ addi.w #70,d1
+ add.w 0xffff0f1a,d1
+ move.w d0,d2
+ lsr.w #1,d2
+ add.w d2,d1
+ move.w d0,d2
+ subq.w #1,d2
+ and.w d0,d2
+ bne.s 1f
+ subq.w #1,d1
+1: move.w d1,16(a0)
+ movem.l (sp)+,d1-d2
+2: tst.w d0
+ rts
+""")
+        self.link(0x4524,'floor23')
+
+    def story(self,show_logo):
+        # An interrupt can repoint the VDP during the CPU's zero fill.
+        # Protect that transfer only. Keep the 50 frame wait interruptible.
+        self.asm("""
+blank23story:
+ move.w sr,-(sp)
+ ori.w #0x700,sr
+ jsr 0x31b0
+ move.w (sp)+,sr
+ move.w #0x32,d1
+ jmp 0x674
+logo23:
+ lea 0x191202,a0
+ tst.b 0xffff0109
+ beq.s 1f
+ lea 0x34f7c,a0
+1: move.w #4096,d0
+ move.w #0xe000,d1
+ jsr 0x2580
+ jmp 0x1f3bac
+""")
+        self.link(0x66c,'blank23story')
+        if show_logo:self.link(0x6bc,'logo23')
+    def spans(self):
+        # Left/right pattern masks for an inclusive horizontal span. The
+        # E07C path has already clipped to [0,191]. DFD4 can receive raw
+        # interpolated positions, so keep its stock modulo-eight lookup.
+        masks=struct.unpack_from('>16I',self.src,0x136ae)
+        lut=self.add(b''.join(struct.pack('>II',masks[x&7],masks[8+(x&7)]) for x in range(192)))
+        lookup=f"""
+ lea {lut},a6
+ lsl.w #3,d3
+ lsl.w #3,d4
+ move.l (a6,d3.w),d6
+ move.l 4(a6,d4.w),d7
+ lea 0x136ae,a6
+"""
+        # These two leaf routines preserve D1 and A3 without writes.
+        self.code(0xdfd4,0xdfd8,' movem.l d0/d2/d6-d7/a5,-(sp)')
+        self.word(0xf0540,0xa300)  # reversed MOVEM mask D0,D2,D6,D7
+        self.code(0xe128,0xe12e,' movem.l (sp)+,d0/d2/d6-d7\n rts')
+        for start,end,fill in [(0xe008,0xe074,True),(0xe0ba,0xe128,False)]:
+            # XOR blend preserves colour nibbles outside the span.
+            # The source pattern in A4 is invariant along the scanline.
+            body="""
+ andi.w #-8,d3
+ move.w d3,d0
+ lsl.w #6,d3
+ adda.w d3,a5
+ andi.w #-8,d4
+ sub.w d0,d4
+ beq.s single23
+ lsr.w #3,d4
+ subq.w #1,d4
+ move.l (a4),d2
+ move.l (a5),d0
+ eor.l d2,d0
+ and.l d6,d0
+ eor.l d2,d0
+ move.l d0,(a5)
+ bra.s step23
+more23:
+ move.l d2,(a5)
+step23:
+ lea 512(a5),a5
+ dbra d4,more23
+ bra.s last23
+single23:
+ or.l d6,d7
+ move.l (a4),d2
+last23:
+ move.l d7,d3
+ not.l d3
+ move.l (a5),d0
+ and.l d7,d0
+ and.l d3,d2
+ or.l d2,d0
+ move.l d0,(a5)
+"""
+            if fill:
+                body+="""
+ movem.l (sp)+,d0/d2/d6-d7/a5
+ lea 4(a5),a5
+ rts
+"""
+            else:
+                body=lookup+body.replace("#-8,","#-64,").replace("lsl.w #6,d3","lsl.w #3,d3").replace("lsr.w #3,d4","lsr.w #6,d4")
+                body+=" movem.l (sp)+,d0/d2/d6-d7\n rts\n"
+            self.code(start,end,body)
+    def install(self,show_logo=False):
         self.lift()
         self.psi()
         self.items()
         self.settings()
         self.world()
+        self.ground()
+        self.story(show_logo)
+        self.spans()
 
-def build(src,dst):
+def build(src,dst,show_logo=False):
     a=Update(Path(src).read_bytes())
-    a.install()
+    a.install(show_logo)
     assert a.r[a.pc:END]==fill(a.pc,END)
     assert a.r[0x200000:0x220000]==a.src[0x200000:0x220000]
     a.word(398,sum(t for t, in struct.iter_unpack('>H',a.r[512:]))&65535)
     print(hex(a.pc),END-a.pc,a.r[398:400].hex(),hashlib.sha256(a.r).hexdigest())
     Path(dst).write_bytes(a.r)
     return a
-if __name__=='__main__':build(*sys.argv[1:3])
+if __name__=='__main__':build(*sys.argv[1:3],show_logo="--logo" in sys.argv)
