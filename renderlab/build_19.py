@@ -321,11 +321,33 @@ run19:
 """)
         self.link(0x1a6066,'clip19')
 
+    def edges(self):
+        # The PAN branch (also vertical edges in TILT) already clipped both
+        # ends to 0..127. Enter the last N writes. Preserve the conditional
+        # colour lookup, parity, transparency, and all non-wall colours.
+        assert self.src[0x1ac18e:0x1ac19a].hex()=='1c1112b26000588951cdfff6'
+        self.asm("""
+ .rept 128
+ move.b (a1),d6
+ move.b (a2,d6.w),(a1)
+ addq.l #4,a1
+ .endr
+end19:
+ rts
+edge_line19:
+ not.w d5
+ lsl.w #3,d5
+ jmp end19(pc,d5.w)
+""")
+        assert self.symbols['end19']+2==self.symbols['edge_line19']
+        self.link(0x1ac18e,'edge_line19')
+
 def build(src,dst,variants=()):
     r=Path(src).read_bytes()
     a=Update(r)
     a.direct('--all' in variants)
     a.trim()
+    a.edges()
     assert a.r[a.pc:END]==fill(a.pc,END)
     assert a.r[0x200000:0x220000]==r[0x200000:0x220000]
     a.word(398,sum(t for t, in struct.iter_unpack('>H',a.r[512:]))&65535)
