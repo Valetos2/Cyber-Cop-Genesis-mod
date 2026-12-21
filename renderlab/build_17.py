@@ -171,11 +171,117 @@ drop2: jmp 0x30bdc2
         self.link(0x2f4564,'primary17')
         self.link(0x30be42,'extra17')
 
+    def clicks(self):
+        # The physical poll is unchanged. Record the first L/R edge in the
+        # same relative space and precision as the consumer (32 bits/axis).
+        # Leave $184..$190 intact until the atomic exchange in $18329A.
+        self.asm("""
+.equ xy,0xffff0184
+.equ snap,0xffff0230
+.equ edge,0xffff0190
+.equ cut,0xffff0e90
+.equ pending,0xffff0e98
+.equ own,0x30c016
+.equ step,0x30bfc8
+.equ panel,0xffff26b8
+session17:
+ clr.l 0xffff0e80
+ sf pending
+ jmp 0x30be7c
+
+poll17:
+ move.w edge,-(sp)
+ jsr 0x18013c
+ move.w (sp)+,d1
+ move.w edge,d0
+ andi.w #15,d0
+ beq.s cancel
+ cmpi.w #4,d0
+ bhs.s cancel
+ andi.w #3,d1
+ bne.s keep17
+ sf pending
+ cmpi.l #0x4d38,0xffff2794
+ bne.s keep17
+ jsr own
+ beq.s latch
+ /* Allow the first click to take the pointer back from the sleep pad. */
+ cmpi.l #0x7070,panel
+ bne.s keep17
+ tst.b 0xffff0862
+ beq.s keep17
+ tst.w 0xffff0200
+ beq.s keep17
+ tst.b 0xffff0192
+ beq.s keep17
+latch:
+ move.l xy,cut
+ move.l xy+4,cut+4
+ st pending
+keep17: rts
+cancel:
+ sf pending
+ rts
+
+/* Same input exchange under SR mask 7. Commit the prefix through the
+   press; the tail stays queued, visible even before another game tick. */
+take17:
+ jsr 0x184826
+ tst.b pending
+ beq.s taken
+ sf pending
+ move.w 0xffff023a,d0
+ andi.w #15,d0
+ beq.s taken
+ cmpi.w #4,d0
+ bhs.s taken
+ move.l snap,d0
+ sub.l cut,d0
+ move.l d0,xy
+ move.l snap+4,d0
+ sub.l cut+4,d0
+ move.l d0,xy+4
+ move.l cut,snap
+ move.l cut+4,snap+4
+taken:
+ rts
+
+/* Preview both parts of the motion before consumption. Respect a clamp
+   at the press even when its tail reverses direction on the same tick. */
+delta17:
+ tst.b pending
+ beq.s ordinary
+ lea cut,a0
+ jsr step
+ move.l xy+4,d0
+ sub.l cut+4,d0
+ move.l d0,-(sp)
+ move.l xy,d0
+ sub.l cut,d0
+ move.l d0,-(sp)
+ movea.l sp,a0
+ jsr step
+ addq.l #8,sp
+ jmp 0x30bf62
+ordinary:
+ lea xy,a0
+ jmp 0x30bf5e
+""")
+        for p,old,name,call in (
+                (0x2d7d7a,0x30be7c,'session17',True),
+                (0x30bec0,0x18013c,'poll17',True),
+                (0x30bea2,0x184826,'take17',False)):
+            assert self.r[p:p+6]==struct.pack('>HI',0x4eb9 if call else 0x4ef9,old)
+            self.link(p,name,call)
+        assert self.r[0x30bf58:0x30bf5e].hex()=='41f9ffff0184'
+        self.link(0x30bf58,'delta17')
+
 def build(src,dst,variants=()):
     r=Path(src).read_bytes()
     a=Update(r)
     a.default24()
     a.masks()
+    a.clicks()
     if '--black' in variants:a.black()
     if '--white' in variants:a.white()
     assert a.r[a.pc:END]==fill(a.pc,END)
