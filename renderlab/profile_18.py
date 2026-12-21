@@ -1,5 +1,5 @@
-"""Private CPU replay. Run once per cart: profile_18.py CART GX GS0.ram GS1.ram [positions].
-Use the *same* 38t17 walking inputs for other carts (third argument after GS1).
+"""Private CPU replay. Run once per cart: profile_18.py CART GX GS0.ram GS1.ram 17.bin.
+Use the *same* 38t17 walking inputs for other carts (last argument, even when timing v37).
 No VRAM/DMA, input loop, HUD, waits or emulator overhead included.
 """
 import sys
@@ -9,7 +9,7 @@ from probe import Replay
 import profile_15 as gx
 import contextlib,io,hashlib
 
-def walk(cart,capture,n=48):
+def walk(cart,capture,n=150):
     s=Replay(cart,capture)
     s.u.mem_write(0xffff0000,s.ram)
     for i in range(n+1):
@@ -20,6 +20,13 @@ def walk(cart,capture,n=48):
             s.run(pc)
 
 def report(scene,i,ram,reach):
+    # A running game loads this word on level entry; a 17 GST still
+    # carries 17's palette in both RAM copies. Only migrate normal colour.
+    if gx.rom[0x1f98ce:0x1f98d3]==b'38t18':
+        current=bytearray(ram)
+        for a in (0x284e,0x296e):
+            if current[a:a+2]==b'\x00\x0e':current[a:a+2]=b'\x02\x22'
+        ram=bytes(current)
     gx.r.ram=ram
     with contextlib.redirect_stdout(io.StringIO()):
         arr=gx.measure(reach=reach)

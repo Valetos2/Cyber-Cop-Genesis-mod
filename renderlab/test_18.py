@@ -35,6 +35,7 @@ def maps(cart,reference,ram,v16,count=32):
     base=bytearray(old.ram)
     base[0x1ba0:0x1ba2]=b'\xff\xff'
     base[0x26c:0x26e]=bytes(2)
+    base[0x284e:0x2850]=b'\x02\x22'
     total=0
     for c,f,grid in floors(Path(v16).read_bytes()):
         data=bytearray(base)

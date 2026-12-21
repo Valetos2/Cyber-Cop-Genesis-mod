@@ -164,7 +164,7 @@ fallback:
         # Full x and z keys. The sorter reuses this space AFTER projection.
         self.asm("""
 clear18:
- movem.l d0/a0,-(sp)
+ movem.l d0-d2/a0-a1,-(sp)
  lea 0xffff0900,a0
  moveq #-1,d0
  .set slot,0
@@ -172,8 +172,38 @@ clear18:
  move.w d0,slot(a0)
  .set slot,slot+16
  .endr
- movem.l (sp)+,d0/a0
+| Compute rotation of (+/-128, +/-128) once per world, before rounding.
+ move.w 0xffff260c,d2
+ lea 0x11508,a0
+ move.w (a0,d2.w),d0
+ lea 256(a0),a0
+ move.w (a0,d2.w),d1
+ ext.l d0
+ ext.l d1
+ lsl.l #7,d0
+ lsl.l #7,d1
+ move.l d1,d2
+ add.l d0,d1
+ sub.l d0,d2
+| d1=A=(cos+sin)*128, d2=B=(cos-sin)*128. Pairs are (Z,X).
+ lea 0xffff0d20,a1
+ movem.l d1-d2,(a1)
+ move.l d1,-4(a1)
+ move.l d2,8(a1)
+ neg.l d1
+ neg.l d2
+ movem.l d1-d2,-16(a1)
+ move.l d2,-8(a1)
+ move.l d1,12(a1)
+ movem.l (sp)+,d0-d2/a0-a1
  jmp 0x2f45e4
+ll18: moveq #0,d5
+ bra.s corner18
+lr18: moveq #8,d5
+ bra.s corner18
+ur18: moveq #16,d5
+ bra.s corner18
+ul18: moveq #24,d5
 corner18:
  move.w 8(a0),d2
  move.w 12(a0),d3
@@ -195,16 +225,26 @@ corner18:
 new18:
  move.w d2,(a4)
  move.w d3,2(a4)
- move.l a4,-(sp)
- jsr 0x4c86
- movea.l (sp)+,a4
+ lea 0xffff0d00,a3
+ movem.l (a3),d0/d2
+ add.l 16(a3,d5.w),d0
+ add.l 20(a3,d5.w),d2
+ add.l d0,d0
+ add.l d2,d2
+ swap d0
+ swap d2
+ lea 0xffff261a,a3
+ jsr 0xf7722
+ add.w 0xffff0f1a,d1
+ add.w 0xffff0f1a,d6
  movem.w d0-d1/d6-d7,4(a4)
+ moveq #0,d4
  rts
 """)
         self.link(0x3b7c,'clear18')
-        for p in (0xd36e,0xd3ac,0xd3f2,0xd432):
+        for p,name in zip((0xd36e,0xd3ac,0xd3f2,0xd432),('ll18','lr18','ur18','ul18')):
             assert self.src[p:p+6].hex()=='4eb900004c86'
-            self.link(p,'corner18',True)
+            self.link(p,name,True)
 
     def frustum(self):
         # Centre transform in exactly the same 8.8 coordinates as $F2D38.
@@ -213,8 +253,6 @@ new18:
         # 128*sqrt(2)*sqrt(1+(3/8)^2) < 194. Keep 204 plus a near guard.
         self.asm("""
 filter18:
- btst #0,0xffff0f01
- bne.s accept18
  move.w 8(a0),d2
  sub.w 0xffff2622,d2
  addi.w #128,d2
@@ -233,11 +271,18 @@ filter18:
  muls.w d5,d0
  muls.w d5,d2
  add.l d3,d0
+ sub.l d1,d2
+ movem.l d0/d2,0xffff0d00
  add.l d0,d0
  swap d0
+ tst.w d0
+ bgt.s 1f
+ moveq #100,d0
+1: move.w d0,0xffff0d08
  cmpi.w #288,d0
  blt.s accept18
- sub.l d1,d2
+ btst #0,0xffff0f01
+ bne.s accept18
  add.l d2,d2
  swap d2
  tst.w d2
@@ -258,15 +303,18 @@ reject18:
  rts
 """)
         self.link(0xf323c,'filter18')
+        # $F2D38 returned the same depth in D7, clearing N.
+        self.r[0xcf38:0xcf3e]=bytes.fromhex('3e39ffff0d08')
 
 def build(src,dst,variants=()):
     r=Path(src).read_bytes()
     a=Update(r)
     a.options()
     a.seam()
-    a.sort()
-    a.corners()
-    a.frustum()
+    if '--visual-reference' not in variants:
+        a.sort()
+        a.corners()
+        a.frustum()
     assert a.r[a.pc:END]==fill(a.pc,END)
     assert a.r[0x200000:0x220000]==r[0x200000:0x220000]
     a.word(398,sum(t for t, in struct.iter_unpack('>H',a.r[512:]))&65535)
