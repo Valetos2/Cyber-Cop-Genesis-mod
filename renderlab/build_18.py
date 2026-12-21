@@ -64,10 +64,34 @@ done18:
         self.link(0x1ab1fe,'sleep18')
         self.link(0x185b74,'front18')
 
+    def seam(self):
+        # The isolated 17D mock-up borrowed sprite colour 15. Use the
+        # world-only slot 1 instead, without affecting vision palettes.
+        for table in (0x10b8c,0x22850c):
+            for p in struct.unpack_from('>16I',self.src,table):
+                assert self.src[p+2:p+4]==b'\x00\x0e'
+                self.word(p+2,0x222)
+        for t in (2,3):
+            shift=(t&1)*4
+            offset=0x1ac404+t*256
+            for b in range(256):
+                n=b>>shift&15
+                self.r[offset+b]=b^((n^1)<<shift) if 2<=n<=7 else b
+        self.asm("""
+seam18:
+ lea 0x1ac604,a4
+ cmpi.w #0x222,0xffff284e
+ beq.s 1f
+ lea 0x1ac404,a4
+1: jmp 0x1ac140
+""")
+        self.link(0x1ac120,'seam18')
+
 def build(src,dst,variants=()):
     r=Path(src).read_bytes()
     a=Update(r)
     a.options()
+    a.seam()
     assert a.r[a.pc:END]==fill(a.pc,END)
     assert a.r[0x200000:0x220000]==r[0x200000:0x220000]
     a.word(398,sum(t for t, in struct.iter_unpack('>H',a.r[512:]))&65535)
