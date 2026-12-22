@@ -8,6 +8,7 @@ from build_lab import F
 
 def floors(rom,with_actors=False):
     assert hashlib.sha256(rom).hexdigest() in (
+        '31ac7b2563fb194479e5ef63115ee832f3b95a61bf5a69754c50617e9fc69262', # 38t27 checks
         '45917243a1cc80f1d55f774b401eaf002cdd0611986fd201e93a6c966a7c2b28', # 38t26 checks
         '3a1b30dc9b2f6b3e233f10ab55791e9b7a848ec71730edf6b37bc70a5505d15c', # 38t25 checks
         'f28a228dad6cb01fb6efabb58ec7cb0f9f6c8e271f7265df5f3087cda45b9a2a', # 38t24 controls

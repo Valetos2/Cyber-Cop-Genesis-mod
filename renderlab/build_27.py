@@ -71,93 +71,168 @@ class Update(Earlier):
     def feet27(self):
         # Actor $8006 only. Apply once to the common projected centre,
         # after the 38t24 margin compensation, before both halves are drawn.
-        assert self.src[0x3bfab4:0x3bfaba].hex()=='9a4131450010'
+        # $3BFABE is the join including very near frames too large for
+        # the margin table. RAM Y increases upwards. Preserve airborne Y.
+        assert self.src[0x3bfabe:0x3bfac4].hex()=='4ef9003bc990'
         self.asm("""
 feet27:
- sub.w d1,d5
  cmpi.w #0x8006,2(a0)
  bne.s 1f
- subq.w #2,d5
-1: move.w d5,16(a0)
- jmp 0x3bfaba
+ cmpi.w #128,d7
+ blt.s 1f
+ cmp.w 0xffff0f0c,d7
+ bge.s 1f
+ move.w d1,-(sp)
+ move.w 10(a0),d1
+ subq.w #1,d1
+ cmp.w 46(a0),d1
+ bgt.s 2f
+ subq.w #2,16(a0)
+2: move.w (sp)+,d1
+1: jmp 0x3bc990
 """)
-        self.link(0x3bfab4,'feet27')
-
+        self.link(0x3bfabe,'feet27')
 
     def doors27(self):
-        # The sheet lies on the centre plane. An eye inside the lateral
-        # opening sees both reveals end in that plane. Outside, the nearer
-        # solid jamb must win. The centre of a jamb is another half cell
-        # beyond the corresponding endpoint. Keep a two-unit rounding guard.
-        # Keep the second endpoint itself in D7, the queue range classes,
-        # the two projected heights, and the opening/closing state intact.
+        # At $D320 visible wall records have xmin<=191, xmax>=0.
+        # Apply the two remaining $3E68 clamps now and pack screen X in
+        # two unsigned bytes. Use the other word for the map X/Z tag.
+        # Preserve the original Z sort and occlusion pass, then touch
+        # only misplaced jambs when preparing the painter's pass.
+        self.code(0x3e68,0x3e7e,"""
+ moveq #0,d0
+ move.b 42(a1),d0
+ moveq #0,d1
+ move.b 43(a1),d1
+""")
         self.asm("""
-order27:
+wallTag27:
+ cmpi.w #191,42(a1)
+ ble.s 1f
+ move.b #191,43(a1)
+1: move.b 41(a1),42(a1)
+ tst.w 40(a1)
+ bpl.s 2f
+ clr.b 42(a1)
+2: move.b 0xffff2276,40(a1)
+ move.b 0xffff2278,41(a1)
+ move.w d7,(a1)
+ move.w #1,2(a1)
+ jmp 0xcf4a
+doorTag27:
  move.w #15,2(a1)
  move.w d7,(a1)
- cmp.w 0xffff0f0c,d7
- bge.w finish27
  movem.l d0-d3,-(sp)
- move.w 14(a1),d1
- move.w d7,d2
+ move.b 8(a0),d1
+ lsl.w #8,d1
+ move.b 12(a0),d1
  tst.w 0xffff244a
- beq.s alongX27
+ beq.s axisX27
+ move.l d1,d2
+ subq.w #2,d2
  move.w 12(a0),d0
  sub.w 0xffff2626,d0
- bra.s lateral27
-alongX27:
+ bra.s state27
+axisX27:
+ move.l d1,d2
+ subi.w #0x200,d2
  move.w 8(a0),d0
  sub.w 0xffff2622,d0
-lateral27:
+state27:
+ moveq #-1,d3
  tst.w d0
  blt.s high27
  cmpi.w #256,d0
- bgt.s low27
- move.w d2,d0
- sub.w d1,d0
- bpl.s inside27
- neg.w d0
+ ble.s store27
  exg d1,d2
-inside27:
- lsr.w #1,d0
- sub.w d0,d1
- subq.w #2,d1
- bgt.s range27
- moveq #1,d1
- bra.s range27
 high27:
- exg d1,d2
-low27:
- move.w d1,d0
- sub.w d2,d0
- blt.s restore27
- lsr.w #1,d0
- add.w d0,d1
- addq.w #2,d1
-range27:
- cmpi.w #0x1000,d7
- bge.s far27
- cmpi.w #0x1000,d1
- blt.s save27
- move.w #0xfff,d1
- bra.s save27
-far27:
- cmpi.w #0x1000,d1
- bge.s upper27
- move.w #0x1000,d1
-upper27:
- cmp.w 0xffff0f0c,d1
- blt.s save27
- move.w 0xffff0f0c,d1
- subq.w #1,d1
-save27:
- move.w d1,(a1)
-restore27:
+ exg d1,d3
+store27:
+ move.w d1,32(a1)
+ move.w d2,36(a1)
+ move.w d3,40(a1)
  movem.l (sp)+,d0-d3
-finish27:
  jmp 0xceda
+jambs27:
+ movem.l d0-d4/a0-a6,-(sp)
+ lea 0xffff4fd8,a5
+ movea.l 0xffff4fd4,a6
+ movea.l a5,a0
+next27:
+ cmpa.l a6,a0
+ bhs.w done27
+ movea.l (a0)+,a1
+ cmpi.w #15,2(a1)
+ bne.s next27
+ cmpa.l #0xffff5728,a1
+ blo.s next27
+ cmpa.l #0xffff6bc8,a1
+ bhs.s next27
+ move.w 32(a1),d1
+ move.w 36(a1),d2
+ move.w 40(a1),d3
+ bmi.s after27
+| A solid on the viewer's side covers the sheet. If it was drawn
+| too early, move just that pointer to immediately after the door.
+| Jamb centre is at most 1.5 cells from the sort endpoint.
+| Allow twice that plus rounding, including previously moved jambs.
+ move.w (a1),d4
+ addi.w #800,d4
+ lea -4(a0),a2
+before27:
+ cmpa.l a5,a2
+ bls.s after27
+ movea.l -(a2),a3
+ cmp.w (a3),d4
+ blt.s after27
+ cmpi.l #0xe3b4,4(a3)
+ bne.s before27
+ cmp.w 40(a3),d3
+ bne.s before27
+ lea -4(a0),a4
+left27:
+ move.l 4(a2),(a2)+
+ cmpa.l a4,a2
+ blo.s left27
+ move.l a3,(a2)
+ subq.l #4,a0
+after27:
+| Far reveals behind the closed portion of the sheet belong before it.
+| Preserve the order of all other entries, including unrelated actors.
+ move.w (a1),d4
+ subi.w #800,d4
+ movea.l a0,a2
+find27:
+ cmpa.l a6,a2
+ bhs.w next27
+ movea.l (a2)+,a3
+ cmp.w (a3),d4
+ bgt.w next27
+ cmpi.l #0xe3b4,4(a3)
+ bne.s find27
+ move.w 40(a3),d0
+ cmp.w d1,d0
+ beq.s found27
+ cmp.w d2,d0
+ bne.s find27
+found27:
+ lea -4(a2),a4
+right27:
+ move.l -4(a4),(a4)
+ subq.l #4,a4
+ cmpa.l a0,a4
+ bhs.s right27
+ move.l a3,(a4)
+ addq.l #4,a0
+ bra.s find27
+done27:
+ movem.l (sp)+,d0-d4/a0-a6
+ jmp 0x1f1542
 """)
-        self.link(0xced0,'order27')
+        self.link(0xcf40,'wallTag27')
+        self.link(0xced0,'doorTag27')
+        self.link(0x4584,'jambs27')
+
 
     def pools27(self):
         # Entries indexed by projected half-width and normalized Y.
@@ -252,11 +327,107 @@ poolDone27:
         self.link(0xd4a0,'pools27')
 
 
+    def profiles27(self):
+        # The ST/Amiga dossier prints a personal rating. This is separate
+        # from live charge and from the 16 bytes at each MD profile pointer.
+        # Recover 4x5 shapes from the private Genesis SKILLS panel.
+        def glyph(tile,line):
+            p=0x4d068+(tile-40)*32+line*4
+            return self.src[p:p+4].hex()
+        def letter(row,col,line):
+            off=0x51428+128*row+52+2*(col//2)
+            tile=struct.unpack_from('>H',self.src,off)[0]
+            x=4*(col%2)
+            return glyph(tile,line)[x:x+4]
+        def num(ch,line):
+            if ch=='N':return letter(3,5,line)
+            if ch=='A':return letter(3,2,line)
+            return glyph(0x123+int(ch),line)[2:6]
+        def pack(rows):
+            return b''.join(bytes.fromhex(r[i:i+8]) for i in range(0,len(rows[0]),8) for r in rows)
+        # COMPUTERS, WEAPONS, MEDICAL
+        coords=[(4,3),(4,8),(7,3),(4,1),(3,5),(7,3),(4,0),(4,8)]
+        glyphs=pack([''.join(letter(row,col,line) for row,col in coords) for line in range(8)])
+        values=('NA','20','25','32')
+        for v in values:
+            glyphs+=pack([glyph(0x61,line)[:5]+num(v[0],line)+
+                          glyph(0x61,line)[:1]+num(v[1],line)+glyph(0x61,line)[:2]
+                          for line in range(8)])
+        # Continue the original side rules, and finish the bottom
+        # border without blanking any of the console details below.
+        line=0x51428+8*128+52
+        self.word(line-2,0x6a)
+        self.word(line+22,0x6e)
+        for j in range(13):
+            k=line+126+j*2
+            tile=struct.unpack_from('>H',self.src,k)[0]
+            top=glyph(0xcf if j==0 else 0xd0 if j==12 else 0x61,0)
+            glyphs+=pack([top]+[glyph(tile,y) for y in range(1,8)])
+            self.word(k,0x56c+j)
+        assert len(glyphs)==800
+        # Portrait table starts at $4ec0 in VRAM. Largest ends at $aac0.
+        assert max(0x4ec0+struct.unpack_from('>H',self.src,p)[0] for p in
+                   struct.unpack_from('>6I',self.src,0xf84c))==0xaac0
+        start=self.add(glyphs)
+        line=0x51428+8*128+52
+        assert struct.unpack_from('>4H',self.src,line)==(0x61,)*4
+        struct.pack_into('>4H',self.r,line,0x560,0x561,0x562,0x563)
+        # $FB1A reuses the same base plane for shopping. Keep it pristine.
+        # Apply the two modified rows only during $F5C4 profile setup.
+        overlay=self.add(bytes(self.r[0x51828:0x51928]))
+        self.r[0x51828:0x51928]=self.src[0x51828:0x51928]
+        # This table follows the Genesis order of portraits.
+        self.asm(f"""
+font27:
+ jsr 0x2580
+ lea {start},a0
+ move.w #800,d0
+ move.w #0xac00,d1
+ jsr 0x2580
+ lea {overlay},a0
+ move.w #256,d0
+ move.w #0xe400,d1
+ jsr 0x2580
+ jmp 0xf610
+skills27:
+ lea 0xfaf4,a1
+ jsr 0xfad8
+ movem.l d0-d2/a0-a1,-(sp)
+ move.w 0xffff2a38,d1
+ cmpi.w #5,d1
+ bhi.s end27
+ add.w d1,d1
+ lea names27(pc),a0
+ move.w (a0,d1.w),d0
+ move.w #0xe444,d2
+ move.w d0,-(sp)
+ jsr 0x35fe
+ move.w (sp)+,d0
+ addq.w #1,d0
+ move.w #0xe446,d2
+ jsr 0x35fe
+end27:
+ movem.l (sp)+,d0-d2/a0-a1
+ rts
+names27:
+ .word 0x564,0x564,0x566,0x568,0x566,0x56a
+""")
+        self.link(0xf60a,'font27')
+        self.link(0xfaa2,'skills27')
+
+    def name27(self):
+        p=0x103f3+22*12
+        assert self.src[p:p+12]==b' narcotics \xff'
+        self.r[p:p+11]=b'pills'.center(11)
+
+
     def install(self,logo=False):
         self.sprites27()
         self.feet27()
         self.doors27()
         self.pools27()
+        self.profiles27()
+        self.name27()
         if logo:self.code(0x6bc,0x6c2,'jmp 0x3bca00')
 
 def build(src,dst,logo=False):
