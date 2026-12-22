@@ -1,5 +1,7 @@
 # 38t24 • Терминал, высота и дальность • Atlas 43 • 22.12.2026
 
+Проверенный код 38t24 в wip 29cee42e63872b35409da7ab5c6cd5c556d138a6.
+
 База 38t23 в wip 4e4ec72f2eaccc68bceaca1af88f7fe4e2f111c1.
 Промежуточный снимок b7250130679157d3ade89aa18e1ebad7dc624c98.
 [Входы, адреса, условия и результаты](docs/reverse-engineering/TEST_38T24.md).
