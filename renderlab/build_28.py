@@ -11,6 +11,7 @@ BASE='31ac7b2563fb194479e5ef63115ee832f3b95a61bf5a69754c50617e9fc69262'
 START=0x3db15c
 LAST=1152
 CHORDS=0x3d5210
+SPAN=0x3da9a8
 
 class Update(Earlier):
     def __init__(self,data):
@@ -40,7 +41,74 @@ class Update(Earlier):
             for i in range(1025):
                 gap=i/denom
                 self.word(base+2*i,round(128*math.sqrt(gap*(128-gap))))
-        assert tip+2050<=0x3dac10
+        offsets=tip+2050
+        # The previous pool table also has room for column offsets
+        # and a local rasterizer. Avoid changing the general span path.
+        assert offsets+192*8==SPAN
+        for x in range(192):
+            self.word(offsets+x*8,(x>>3)*512)
+        pc=self.pc
+        self.pc=SPAN
+        middle=''.join(f' move.l d1,-{512*i}(a5)\n' for i in range(22,0,-1))
+        self.asm(f"""
+span28:
+| D0 <= D2, D1 already within the window. Keep D5-7 and A0-4.
+ cmpi.w #191,d0
+ bgt.w empty28
+ tst.w d2
+ bmi.w empty28
+ tst.w d0
+ bpl.s 1f
+ moveq #0,d0
+1: cmpi.w #191,d2
+ ble.s 2f
+ move.w #191,d2
+2: lea 0x6348.w,a5
+ add.w d1,d1
+ add.w d1,d1
+ movea.l (a5,d1.w),a5
+ tst.w 0xffff2690
+ bmi.s 3f
+ move.l (a4),d1
+ bra.s 4f
+3: eori.w #28,d1
+ andi.w #28,d1
+ move.l (a4,d1.w),d1
+4: lea 0x3bca26,a6
+ lsl.w #3,d0
+ lsl.w #3,d2
+ move.l (a6,d0.w),d3
+ move.l 4(a6,d2.w),d4
+ lea {offsets},a6
+ move.w (a6,d0.w),d0
+ move.w (a6,d2.w),d2
+ lea (a5,d0.w),a6
+ adda.w d2,a5
+ sub.w d2,d0
+ bne.s 5f
+ or.l d3,d4
+ bra.s lastWord28
+5: move.l (a6),d2
+ eor.l d1,d2
+ and.l d3,d2
+ eor.l d1,d2
+ move.l d2,(a6)
+| One four-byte instruction per full 8-pixel column between
+| end masks. For adjacent columns the jump goes to lastWord28.
+ asr.w #7,d0
+ jmp lastWord28+4(pc,d0.w)
+{middle}
+lastWord28:
+ move.l (a5),d2
+ eor.l d1,d2
+ and.l d4,d2
+ eor.l d1,d2
+ move.l d2,(a5)
+empty28:
+ rts
+""")
+        assert self.pc<=0x3dac10 and self.symbols['span28']==SPAN
+        self.pc=pc
         self.asm(f"""
 lamps28:
  tst.b 0xffff0856
@@ -137,7 +205,7 @@ pools28:
  cmpi.w #-1,8(a0)
  beq.s 2f
  jmp 0x1f1cf0
-2: movem.l d0-d7/a1-a3,-(sp)
+2: movem.l d0-d7/a1-a3/a5-a6,-(sp)
  moveq #0,d2
  move.w 6(a0),d2
  beq.w end28
@@ -333,7 +401,7 @@ paint28:
  add.l d4,d2
  swap d0
  swap d2
- jsr 0xe074
+ jsr {SPAN}
  bra.s advance28
 outside28:
  tst.l d6
@@ -347,7 +415,7 @@ advance28:
 last28:
  addq.l #2,sp
 end28:
- movem.l (sp)+,d0-d7/a1-a3
+ movem.l (sp)+,d0-d7/a1-a3/a5-a6
  rts
 """)
         self.link(0xcfc8,'lamps28')

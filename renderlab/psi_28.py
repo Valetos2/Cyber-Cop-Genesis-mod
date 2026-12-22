@@ -69,6 +69,20 @@ def exercise(path,st):
                 run(0x1f9782)
             assert read(psi)==(charge if charge<30 or index<0 else 0),(charge,index,read(psi))
     print('Gate 29/30, cancelled selection, eight choices at 30, 31, 32 OK')
+    counter,regen=(0x1358e,0x22d8) if st else (0xffff29ac,0x32e0)
+    write(psi,0)
+    for tick in range(1,64*33+1):
+        write(counter,tick)
+        run(regen)
+        assert read(psi)==min(32,tick//64)
+    print('Counter ticks 1..2112, first ready tick 1920 from phase zero, capped at 32')
+    if not st:
+        write(0xffff0f14,255,1)
+        write(psi,30)
+        run(entry)
+        assert read(psi)==32
+        write(0xffff0f14,0,1)
+        print('Unlimited PSI keeps 32 after the attack')
     area=p+3*size
     for charge in (30,31,32):
         for dx,dz in ((256,0),(1280,0),(1280,1280),(1281,0),(0,1281)):

@@ -10,7 +10,34 @@ from unicorn.m68k_const import (UC_M68K_REG_D0,UC_M68K_REG_D1,UC_M68K_REG_D2,
                                 UC_M68K_REG_A0,UC_M68K_REG_A4)
 from test_24 import T,scene,read_ram,at,prior,clean,psy,jump
 import test_27
-from build_28 import LAST
+from build_28 import LAST,SPAN
+
+def spans():
+    # Every on-screen horizontal interval, both fill modes, plus
+    # crossing, touching and wholly missing either clipping boundary.
+    from random import Random
+    machine=T()
+    rand=Random(62028)
+    n=0
+    cases=[(l,r) for l in range(192) for r in range(l,192)]
+    cases.extend([(-6000,r) for r in (-50,-1,*range(192),4096)])
+    cases.extend([(l,6140) for l in range(195)])
+    for dither in (0,0xffff):
+        machine.write(0x2690,dither)
+        for l,r in cases:
+            y=rand.randrange(128)
+            bg=rand.randbytes(12288)
+            machine.u.mem_write(0xffff0400,rand.randbytes(32))
+            def raster(pc):
+                machine.u.mem_write(0xffff8934,bg)
+                for k,v in ((UC_M68K_REG_D0,l),(UC_M68K_REG_D1,y),
+                            (UC_M68K_REG_D2,r),(UC_M68K_REG_A4,0xffff0400)):
+                    machine.u.reg_write(k,v&0xffffffff)
+                machine.run(pc)
+                return machine.u.mem_read(0xffff8934,12288)
+            assert raster(0xe074)==raster(SPAN),(dither,l,r,y)
+            n+=1
+    print(n,'inclusive horizontal spans identical to $E074, solid and patterned')
 
 def disk():
     # Ignore rasterizer nibble conventions here. Compare its actual
@@ -24,7 +51,7 @@ def disk():
                (UC_M68K_REG_D0,UC_M68K_REG_D1,UC_M68K_REG_D2)]
         assert 0<=y<=127 and y not in actual,(l,y,r)
         actual[y]=(l,r)
-    t.u.hook_add(UC_HOOK_CODE,row,begin=0xe074,end=0xe074)
+    t.u.hook_add(UC_HOOK_CODE,row,begin=SPAN,end=SPAN)
     for upper in (False,True):
         radius=64 if upper else 128
         n=rows=0
@@ -338,6 +365,6 @@ if __name__=='__main__':
         prior.RAM8,test_27.one,test_27.two=[Path(td)/name for name in ('8.ram','1.ram','2.ram')]
         for p,arg in zip((prior.RAM8,test_27.one,test_27.two),sys.argv[3:6]):
             p.write_bytes(read_ram(arg))
-        for test in sys.argv[6:] or ['disk','lamps','queue','continuity','footprints','walk','psy','jump']:
+        for test in sys.argv[6:] or ['spans','disk','lamps','queue','continuity','footprints','walk','psy','jump']:
             globals()[test]()
 
