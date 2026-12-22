@@ -64,10 +64,17 @@ def jump_demo():
     frames(91)
     assert word(0x443a)==128 and word(0x1a8)==76
     report('after turning',343)
-    frames(40,4)
+    # Walk to a coordinate. A fixed number of video fields may end
+    # one simulation tick earlier or later when rendering cost changes.
+    def walk_to(x):
+        for _ in range(100):
+            if word(0x441a)>=x:return
+            frames(1,4)
+        raise AssertionError(('did not reach',x,word(0x441a)))
+    walk_to(4920)
     frames(85)
     report('back on desk',239)
-    frames(33,4)
+    walk_to(5050)
     frames(100)
     report('back on floor',110)
 

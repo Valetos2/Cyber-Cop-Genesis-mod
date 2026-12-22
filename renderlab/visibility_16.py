@@ -6,9 +6,11 @@ from unicorn import Uc,UC_ARCH_M68K,UC_MODE_BIG_ENDIAN,UC_HOOK_MEM_READ
 from unicorn.m68k_const import UC_CPU_M68K_M68000,UC_M68K_REG_PC,UC_M68K_REG_A7,UC_M68K_REG_SR
 from build_lab import F
 
-def floors(rom):
+def floors(rom,with_actors=False):
     assert hashlib.sha256(rom).hexdigest() in (
+        '45917243a1cc80f1d55f774b401eaf002cdd0611986fd201e93a6c966a7c2b28', # 38t26 checks
         '3a1b30dc9b2f6b3e233f10ab55791e9b7a848ec71730edf6b37bc70a5505d15c', # 38t25 checks
+        'f28a228dad6cb01fb6efabb58ec7cb0f9f6c8e271f7265df5f3087cda45b9a2a', # 38t24 controls
         '88c8a9e7e2c2719ac085b6dd2a1ebca8283ec4fad9e336ced46d38ebb4de9f57',
         'e7398e642917857874b121b032ae808b1d48521fa92668af4bf129bf8dc90de0')
     for c in range(2):
@@ -29,7 +31,8 @@ def floors(rom):
                 u.mem_write(0xfffffe00,(0x1efff0).to_bytes(4,'big'))
                 u.emu_start(addr,0x1efff0,count=3000000)
                 assert u.reg_read(UC_M68K_REG_PC)==0x1efff0
-            yield c,f,bytes(u.mem_read(0xffff305a,4000))
+            row=(c,f,bytes(u.mem_read(0xffff305a,4000)))
+            yield row+(bytes(u.mem_read(0xffff4468,86*33)),) if with_actors else row
 
 def offsets(rom):
     # Multiplicity over 64 sectors for the exact streams used by 38t15.
