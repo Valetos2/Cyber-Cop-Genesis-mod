@@ -1,6 +1,6 @@
-"""Exercise the actual post-selection 222 -> Eye -> contact -> hit chain, offline.
+"""Exercise the actual PSI selection and 222 -> Eye -> contact -> hit chain, offline.
 Inputs are a personal Genesis cartridge and a personal unpacked Atari ST MAIN.
-The test does not run the menu, display, audio or tile destruction."""
+The test does not run the display, audio or tile destruction."""
 from pathlib import Path
 import sys
 import hashlib
@@ -40,6 +40,35 @@ def exercise(path,st):
         u.mem_write(0x7678,bytes.fromhex('4e71')*3)
         robot,crab=0xc296,0xc874
     for pc in calls:write(pc,0x4e75)
+    # Confirm the complete selection, the threshold and cancellations.
+    # No invisible area can be allocated in this first test (empty pool).
+    write(free,free+4,4)
+    if st:
+        assert read(psi)==32
+        write(0x4fee,255,1)
+        # Stop just before drawing each of the two panels.
+        write(0x5d78,0x4e75)
+        write(0x59f4,0x4e75)
+        from unicorn import UC_HOOK_CODE
+        allowed=[]
+        u.hook_add(UC_HOOK_CODE,lambda *_:allowed.append(1),begin=0x5d78,end=0x5d78)
+    for charge in (29,30,31,32):
+        for index in range(-1,8):
+            write(psi,charge)
+            if st:
+                allowed.clear()
+                run(0x5d62)
+                assert bool(allowed)==(charge>=30)
+                if allowed:
+                    for j,offset in enumerate((0x5942,0x597c,0x59b6)):
+                        write(offset,0 if index<0 else 4+4*(index>>j&1))
+                    run(0x59b8)
+            else:
+                write(0xffff0f14,0,1)
+                for j in range(3):write(0xffff0893+j,0 if index<0 else 1+(index>>j&1),1)
+                run(0x1f9782)
+            assert read(psi)==(charge if charge<30 or index<0 else 0),(charge,index,read(psi))
+    print('Gate 29/30, cancelled selection, eight choices at 30, 31, 32 OK')
     area=p+3*size
     for charge in (30,31,32):
         for dx,dz in ((256,0),(1280,0),(1280,1280),(1281,0),(0,1281)):
