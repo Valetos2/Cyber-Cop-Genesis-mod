@@ -1,5 +1,7 @@
 # 39t01 • Тест грузоподъёмности • 26.12.2026
 
+Проверенный код 39t01 в wip — [77f50f8](https://github.com/Valetos2/Cyber-Cop-Genesis-mod/commit/77f50f8365b0a7e27a0802258bb7037a2dfb2778).
+
 Ветка wip от стабильной [v38](https://github.com/Valetos2/Cyber-Cop-Genesis-mod/commit/0c674da1d6df24f4317f7fec95d0fb54d8ddb777). [Методика, адреса, сборка и ограничения](docs/reverse-engineering/TEST_39T01.md).
 
 - CONFIRMED. Начало перегруза повышено на 10 у всех агентов. Дополнительная строка нагрузки подключена к Debug HUD. Подбор Drink, начальное снаряжение и остальные правила v38 сохранены.
