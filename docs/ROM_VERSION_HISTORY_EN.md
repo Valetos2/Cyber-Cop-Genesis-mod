@@ -68,3 +68,17 @@ The [English project README](../README.md) describes **current cumulative game f
 ## v37
 
 The v36b test01–27 series became v37. Hardware probes A–K isolated the cold-boot problem; later builds covered input, panels, SRAM, gameplay and the intro. See the [v37 change log](../CHANGELOG.md) and [verification history](../DEVELOPMENT_STATE.md).
+
+## v38
+
+The 26 December 2026 release consolidates 38t01–32. The [Russian development chronology](ROM_VERSION_HISTORY_RU.md#v38) lists each individual test.
+
+- 38t01–08 expanded floor storage, remembered breaches and added Equipment controls.
+- 38t09–13 restored PSI and refined ambient spawns, attacks and Mission biped shading.
+- Render Lab 01–10 explored visibility, pitch, scaling, caching and compressed sprites. Selected work entered both campaigns in 38t14.
+- 38t14–22 integrated PAN/TILT, R16–32, the diagnostic overlay, mouse updates, wall shading and sprite occlusion.
+- 38t23–26 revised saved graphics options, terminals, inventory, landing, door range and holograms.
+- 38t27–29 corrected sprite edges, perspective, hitboxes and lift displays. The PSIONICS row appeared in 27, was removed in 29 and returned in 32.
+- 38t30–32 introduced persistent defeats for placed enemies, faster sleep recovery, outdoor stars, revised repairs, PSI regeneration by profile and outdoor jump clearance.
+
+See the [v38 release notes](../RELEASE_NOTES_v38.md) for final behavior.

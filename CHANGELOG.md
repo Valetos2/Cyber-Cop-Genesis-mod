@@ -1,5 +1,33 @@
 # Changes from the original Genesis game
 
+## v38 — 26 December 2026
+
+[Installation, checksums and tests](RELEASE_NOTES_v38.md)
+
+### World and checkpoints
+
+- Each floor remembers up to 64 items including the initial layout. If storage is full, the agent keeps the item.
+- Bomb breaches survive lift trips and SRAM restores. Nearby doors, lift calls and the exits of both campaigns are protected against blast-related progression bugs.
+- Defeated enemies from the initial floor layout stay dead after the floor timer expires. Temporary robot shutdowns, scenery recovery and ambient spawns remain separate.
+- Both campaigns read v37 checkpoints. The original Cheat Mode blocks checkpoint writes on floor selection and lift travel, preserving the previous save.
+- Sleep restores Energy twice as fast. Contact attacks and Mission biped pursuit have been corrected. Original uses revised floor schedules for slimes and ceiling robots.
+
+### Agent and equipment
+
+- The head panel provides eight PSI abilities with pad and mouse controls. Casting returns control to the world. The [atlas](https://valetos2.github.io/cyber-cop-atlas/) lists eye combinations and effects.
+- Human agents have 32 PSI points and can cast from 30. The PSIONICS rating controls regeneration during play and sleep. Carter recovers at full speed, Allen at 25/32, Summer and Jaxxon at 20/32. Droids have no PSI.
+- Click Equipment to cycle a group. Gun, Drink and Medi Kit show remaining charges after their names. Refill and Chemicals can top up partially used devices. Each Screen opens its image in Scanman with the controls available.
+- Terminals charge the suit and gun together. Manual gun charging returns to the terminal and ignores buffered fire on exit. Repairs leave a working item selected.
+- Nearby pickup selection stays within its nine entries. Passwords preserve the Gas Mask. Eye, grenades and Stun Bomb cannot trigger over unrelated panels.
+- Agents can land on reachable supports and jump again under the ceiling. The grey robot uses a narrower collision area against the agent, preserving its original dimensions for projectiles, walls and other enemies.
+
+### Rendering and input
+
+- PAN is the startup mode. TILT is experimental. Draw distance ranges from 16 to 32 cells in steps of four, with a default of 24. Stripes and lamps start enabled, dithering disabled. These four preferences persist independently of campaign saves.
+- Wall projection, sorting, sprite scaling and overlap handling are faster. Precomputed visibility for intact walls is suspended when a breach could be seen. Debug HUD is available under Cheats.
+- Corrected door seams, distant holograms, sprite edges, ground contact and lamp perspective. Parking shows stars through open doors and allows outdoor jumps above indoor ceiling height.
+- Mouse cursor updates run between simulation ticks. Left and right clicks step forward and back in ordered lists. Sleep menu navigation and lift cursor locking are corrected. Above-ground floors now carry an F suffix.
+
 ## v37 — 18 November 2026
 
 Changes since v36a. See the [README](README.md#complete-changes-compared-with-the-original-genesis-game) for the cumulative list with version tags.

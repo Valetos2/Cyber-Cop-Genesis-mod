@@ -2,9 +2,9 @@
 
 **English** · [Русский README](README_RU.md)
 
-**Current version: [v37](CHANGELOG.md#v37---18-november-2026)**. Two campaigns, improved Mega Drive boot compatibility, mouse and pad refinements, expanded checkpoints, and an in-game atlas QR code.
+**Current release [v38](RELEASE_NOTES_v38.md)** · 26 December 2026 · [Changelog](CHANGELOG.md) · [Atlas](https://valetos2.github.io/cyber-cop-atlas/)
 
-**Highlights:** second 16-floor campaign (32 maps total), native Sega Mouse with MouseLook, streamlined controller and inventory input, optimizations and lighting, SRAM checkpoints, new robot and objects, and a companion bilingual Atlas 40. This is an unofficial improvement project, not a remake.
+**Highlights:** second 16-floor campaign (32 maps total), native Sega Mouse with MouseLook, streamlined controller and inventory input, optimizations and lighting, SRAM checkpoints, new robot and objects, and a companion bilingual Atlas 43. This is an unofficial improvement project, not a remake.
 
 ### Making Cyber-Cop the game it always deserved to be.
 
@@ -135,7 +135,33 @@ For the first time in nearly thirty years, the Corporation I had always imagined
 
 ## Complete changes compared with the original Genesis game
 
-This is a **cumulative feature list through v37**, checked against **66 archived README and technical-note files** from v01 onward. Bracketed tags identify the earliest documented build(s) and meaningful later refinements. **MouseLab was a separate test-ROM line**; `integrated v35` distinguishes experiments from released game features. Atlas revision numbers refer to a separate tool. For a detailed chronology and superseded experiments, see [version history](docs/ROM_VERSION_HISTORY_EN.md).
+The early chronology draws on 66 archived documents. The v37 and v38 sections use their respective test logs. Where an older entry has been superseded, see the [current release notes](RELEASE_NOTES_v38.md).
+
+### New in v38
+
+#### World and checkpoints
+
+- Each floor remembers up to 64 items including the initial layout. If storage is full, the agent keeps the item.
+- Bomb breaches survive lift trips and SRAM restores. Nearby doors, lift calls and the exits of both campaigns are protected against blast-related progression bugs.
+- Defeated enemies from the initial floor layout stay dead after the floor timer expires. Temporary robot shutdowns, scenery recovery and ambient spawns remain separate.
+- Both campaigns read v37 checkpoints. The original Cheat Mode blocks checkpoint writes on floor selection and lift travel, preserving the previous save.
+- Sleep restores Energy twice as fast. Contact attacks and Mission biped pursuit have been corrected. Original uses revised floor schedules for slimes and ceiling robots.
+
+#### Agent and equipment
+
+- The head panel provides eight PSI abilities with pad and mouse controls. Casting returns control to the world. The [atlas](https://valetos2.github.io/cyber-cop-atlas/) lists eye combinations and effects.
+- Human agents have 32 PSI points and can cast from 30. The PSIONICS rating controls regeneration during play and sleep. Carter recovers at full speed, Allen at 25/32, Summer and Jaxxon at 20/32. Droids have no PSI.
+- Click Equipment to cycle a group. Gun, Drink and Medi Kit show remaining charges after their names. Refill and Chemicals can top up partially used devices. Each Screen opens its image in Scanman with the controls available.
+- Terminals charge the suit and gun together. Manual gun charging returns to the terminal and ignores buffered fire on exit. Repairs leave a working item selected.
+- Nearby pickup selection stays within its nine entries. Passwords preserve the Gas Mask. Eye, grenades and Stun Bomb cannot trigger over unrelated panels.
+- Agents can land on reachable supports and jump again under the ceiling. The grey robot uses a narrower collision area against the agent, preserving its original dimensions for projectiles, walls and other enemies.
+
+#### Rendering and input
+
+- PAN is the startup mode. TILT is experimental. Draw distance ranges from 16 to 32 cells in steps of four, with a default of 24. Stripes and lamps start enabled, dithering disabled. These four preferences persist independently of campaign saves.
+- Wall projection, sorting, sprite scaling and overlap handling are faster. Precomputed visibility for intact walls is suspended when a breach could be seen. Debug HUD is available under Cheats.
+- Corrected door seams, distant holograms, sprite edges, ground contact and lamp perspective. Parking shows stars through open doors and allows outdoor jumps above indoor ceiling height.
+- Mouse cursor updates run between simulation ticks. Left and right clicks step forward and back in ordered lists. Sleep menu navigation and lift cursor locking are corrected. Above-ground floors now carry an F suffix.
 
 ### Controls, movement and Sega Mouse
 
@@ -296,7 +322,7 @@ This is a **cumulative feature list through v37**, checked against **66 archived
 
 ## Version-by-version history and MouseLab
 
-The [archival release history](docs/ROM_VERSION_HISTORY_EN.md) traces v01–v37, including the nine experimental MouseLab builds and all five v36 test builds. It distinguishes first prototypes, later corrections and the consolidated main-game versions. The separate [Russian chronology](docs/ROM_VERSION_HISTORY_RU.md) is also available.
+The [archival release history](docs/ROM_VERSION_HISTORY_EN.md) traces v01–v38, including the nine experimental MouseLab builds and all five v36 test builds. It distinguishes first prototypes, later corrections and the consolidated main-game versions. The separate [Russian chronology](docs/ROM_VERSION_HISTORY_RU.md) is also available.
 
 ## Future plans
 
@@ -321,7 +347,7 @@ Most importantly, I want the game to remain recognizably **Corporation**.
 
 **The repository does not distribute original or modified commercial game ROMs.**
 
-- **v37 release package:** a local ROM, a full IPS for the original 1 MiB Cyber-Cop ROM, and an incremental IPS for the exact v36a ROM. See the [change log](CHANGELOG.md) and [development state](DEVELOPMENT_STATE.md).
+- [v38 installation and hashes](RELEASE_NOTES_v38.md) cover the original, v37 and 38t32 upgrade paths. The [v38 builder](v38/release.py) uses local inputs. See [DEVELOPMENT.md](DEVELOPMENT.md) for requirements.
 - **Historical GitHub patches:** [original → v35c](patches/Cyber-Cop_v35c.ips) and [v36 → v36a](patches/v36_to_v36a.ips). Apply each patch only to its named base. The final v37 title was verified in BlastEm; the earlier K build using the same boot layout was tested on the affected Mega Drive setup.
 
 Original Cyber-Cop SHA-256:
@@ -330,7 +356,7 @@ Original Cyber-Cop SHA-256:
 98838ed8d69349ab64a99e4a4e0ea72843d47b175b69fda36957283932f0aba9
 ```
 
-The **Corporation** regional ROM is also required by the source-based builder for title artwork (but **not** to apply a ready IPS); its SHA-256 is:
+The historical v35c source builder needs **Corporation** for regional artwork. Building v38 from standard 38t32 requires only that one local input. The Corporation SHA-256 follows.
 
 ```text
 226368b1693af2db21bb1cc640b94d5b021c9ff20fcb86207d2b76590503cc98
@@ -340,7 +366,7 @@ The **Corporation** regional ROM is also required by the source-based builder fo
 
 ## Companion atlas
 
-The separately produced **Atlas 40** covers **32 maps across two campaigns** with Russian and English interfaces, clickable cells, enemies and objects, access and code notes, distinct item markers, equipment/panel previews, and remembered map/view settings. The generated HTML and extracted graphical packs are separate artifacts, not content embedded in the ROM and not necessarily present in this source repository. See [Atlas 40 documentation](atlas39/README_RU.md) and [its source folder](atlas39/). Original game imagery remains owned by the respective rights holders.
+The separately produced **Atlas 43** covers **32 maps across two campaigns** with Russian and English interfaces, clickable cells, enemies and objects, access and code notes, distinct item markers, equipment/panel previews, and remembered map/view settings. The generated HTML and extracted graphical packs are separate artifacts, not content embedded in the ROM and not necessarily present in this source repository. See [Atlas 43 documentation](atlas39/README_RU.md) and [its source folder](atlas39/). Original game imagery remains owned by the respective rights holders.
 
 ## Development tools
 
@@ -413,7 +439,3 @@ And perhaps, after all these years, I'll finally stop thinking about it.
 *Although, considering my plans for the missing features and extra levels... probably not.*
 
 — **Valentin "Valet2" Kozin**, 2026
-
-
-
-

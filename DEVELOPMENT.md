@@ -1,8 +1,27 @@
 # Development and building
 
-## Source milestones and published patch
+## Stable v38
 
-The **current game sources in `main` and `wip` are v37**. The v37 release archive contains a ROM and two verified IPS patches (original → v37 and exact v36a → v37). The public repository contains source and historical patches; the inputs and modified ROM are supplied privately by the user. See [v37 release notes](RELEASE_NOTES_v37_RU.md), the [English changelog](CHANGELOG.md) and [development state](DEVELOPMENT_STATE.md).
+The [v38 release notes](RELEASE_NOTES_v38.md) list input and output hashes and the optional scrolling logo. Game data, computer disk images and saved games remain local. The historical v38/build.py produces **38t13**. Use **v38/release.py** for the release.
+
+With a standard 38t32 cartridge, Python 3.10+ and its standard library are enough. Use a new output filename.
+
+```sh
+python3 v38/release.py /private/38t32.bin build/Cyber-Cop_v38.bin
+python3 v38/release.py /private/38t32.bin build/Cyber-Cop_v38_logo.bin --logo
+```
+
+For the longer build install NumPy, Unicorn 2 and GNU m68k binutils (prefix `m68k-linux-gnu-`). Use normal Python with assertions enabled. Start from verified 38t13 or supply both resource inputs for the earlier v37 step.
+
+```sh
+python3 v38/release.py /private/38t13.bin build/from13.bin
+
+export CYBER_ILGL=/private/ILGL.bin
+export CYBER_MISSION_ADF=/private/mission.adf
+python3 v38/release.py /private/v37.bin build/from37.bin
+```
+
+The v37 route needs the unpacked Atari ST ILGL sheet (22,016 bytes, validated by v38/psi_graphics.py) and Amiga Mission Disk resource 24 (validated by v38/robot_shading.py). From 38t13 the builder runs Lab 07, Lab 09 in both mode, Lab 10 Max, then 38t14 through 38t32 in a temporary directory. It verifies standard 38t32 before labeling, checks the output hash and refuses to replace an existing file. See [verification](DEVELOPMENT_STATE.md) for the exact inputs used on release day.
 
 ### Historical reproducible v35c builder
 
@@ -46,11 +65,11 @@ python3 v34/build_v34.py /path/to/Cyber-Cop.bin /path/to/Corporation.bin build/v
 
 Some earlier test scripts require original ROMs, intermediate historical builds, Fusion GST snapshots or local fixtures not shipped in this repository. Testing under Unicorn/Capstone/Pillow is a targeted research technique, not a substitute for complete playthrough testing or real hardware verification.
 
-## Offline atlas: current Atlas 40 and historical r37
+## Offline atlas: Atlas 43 and historical r37
 
-**Atlas 40** adds both campaigns (32 maps), bilingual UI, preserved view settings and richer map markers. Its source tools and [current Russian documentation](atlas39/README_RU.md) are retained under `atlas39/`; fully generated HTML/image packages are separate from source-only files. The directory name is historical and the documented package is Atlas 40.
+**Atlas 40** adds both campaigns (32 maps), bilingual UI, preserved view settings and richer map markers. Its source tools and [current Russian documentation](atlas39/README_RU.md) are retained under `atlas39/`; fully generated HTML/image packages are separate from source-only files. The directory name is historical and the companion site now includes the [PSI guide](https://valetos2.github.io/cyber-cop-atlas/).
 
-Retained `atlas37/` scripts are required by the Atlas 40 generator in `atlas39/`. Old generated r37 HTML, map images, CSV and JSON under `atlas/`, and superseded `atlas35/` and `atlas38/` source trees, were removed from the current branch. Their contents can still be recovered from Git history. Atlas revisions are independent of game versions.
+Retained `atlas37/` scripts are required by the atlas generator in `atlas39/`. Old generated r37 HTML, map images, CSV and JSON under `atlas/`, and superseded `atlas35/` and `atlas38/` source trees, were removed from the current branch. Their contents can still be recovered from Git history. Atlas revisions are independent of game versions.
 
 **Rights note:** HTML embeds game imagery, and PNG/JSON/CSV outputs contain material extracted from the original game. These resources are acknowledged for their original copyright owners; they are **not** relicensed under Apache 2.0. Publishing them does not establish that redistribution rights have been cleared.
 
@@ -61,7 +80,7 @@ A future alternative would import a user-provided ROM and extract visual resourc
 - **Never commit original or fully modified commercial ROM files.**
 - Release approved standalone IPS patch files in `patches/` and script/tool sources in `sources/`.
 - Include supporting documentation and tests, with limitations stated clearly.
-- Store current Atlas 40 builder sources under `atlas39/` and its required legacy generator sources under `atlas37/`. Distribute fully generated image-containing Atlas packages separately.
+- Store Atlas 43 builder sources under `atlas39/` and its required legacy generator sources under `atlas37/`. Distribute fully generated image-containing Atlas packages separately.
 - Historic files and experiments should not be deleted merely because they are absent from later update packages.
 - Keep user-supplied save data, credentials, emulator states, full ROMs and temporary builds out of commits.
 
