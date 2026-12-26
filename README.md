@@ -1,5 +1,7 @@
 # Cyber-Cop / Corporation — Genesis Improvement Project
 
+**Test branch wip · [39t01](docs/reverse-engineering/TEST_39T01.md)**. Each agent can carry 10 more units before slowing down. Debug HUD now shows total load and selected item weight.
+
 **English** · [Русский README](README_RU.md)
 
 **Current release [v38](RELEASE_NOTES_v38.md)** · 26 December 2026 · [Changelog](CHANGELOG.md) · [Atlas](https://valetos2.github.io/cyber-cop-atlas/)

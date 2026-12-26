@@ -1,5 +1,7 @@
 # Cyber-Cop / Corporation — улучшение версии для Sega Mega Drive / Genesis
 
+**Тестовая ветка wip · [39t01](docs/reverse-engineering/TEST_39T01.md)**. Порог перегруза повышен на 10. В Debug HUD видны нагрузка и вес предмета.
+
 **[English README](README.md)** · **Русский**
 
 **Текущая версия [v38](RELEASE_NOTES_v38_RU.md)** · 26 декабря 2026 года · [Изменения](CHANGELOG_RU.md) · [Атлас](https://valetos2.github.io/cyber-cop-atlas/)

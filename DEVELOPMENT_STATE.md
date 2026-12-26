@@ -1,3 +1,11 @@
+# 39t01 • Тест грузоподъёмности • 26.12.2026
+
+Ветка wip от стабильной [v38](https://github.com/Valetos2/Cyber-Cop-Genesis-mod/commit/0c674da1d6df24f4317f7fec95d0fb54d8ddb777). [Методика, адреса, сборка и ограничения](docs/reverse-engineering/TEST_39T01.md).
+
+- CONFIRMED. Начало перегруза повышено на 10 у всех агентов. Дополнительная строка нагрузки подключена к Debug HUD. Подбор Drink, начальное снаряжение и остальные правила v38 сохранены.
+- CONFIRMED. Linux x86-64, Python 3.12, Unicorn 68000 и Genesis Plus GX. Шесть профилей, 81 сочетание STR/END и возврат под порог. Повторная сборка дала идентичный результат MD 65CC.
+- OPEN. Проверки в прохождении и выбор весов для следующих тестов.
+
 # v38 • Стабильный выпуск • 26.12.2026
 
 Основа — [38t32](https://github.com/Valetos2/Cyber-Cop-Genesis-mod/commit/33e746c39d694bb28601d0b3fa0151e8264c3d6f), предыдущий main 5ed821675b9e0ef883cb3f6e573ff54ffc1bd656. [Сборка](DEVELOPMENT.md) · [Контрольные суммы](RELEASE_NOTES_v38_RU.md) · [Хронология](docs/ROM_VERSION_HISTORY_RU.md#v38).
