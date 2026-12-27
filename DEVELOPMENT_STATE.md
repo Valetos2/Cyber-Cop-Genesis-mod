@@ -1,5 +1,7 @@
 # 39t03 · стальной робот D в Mission Disk · 28.12.2026
 
+Проверенный код [07d8896](https://github.com/Valetos2/Cyber-Cop-Genesis-mod/commit/07d8896e7e32f91ff225b76a22a5ecbc0ae720ce). Все пять локальных IPS поверх v38, 39t01, 39t02 и двух проб D дают один и тот же ROM с MD 130D.
+
 Рабочая база [fc82c36](https://github.com/Valetos2/Cyber-Cop-Genesis-mod/commit/fc82c36143da861ef7a4c090c0fe1ce09b1e34d8). [Сборка, хеши и замеры](docs/reverse-engineering/TEST_39T03.md).
 
 - CONFIRMED. D принят для Warehouse, L1 и L2. Один набор кадров заменяет две версии рисунка. Кэш кресел снова работает. Остаток в конце ROM 73 474 байта, MD 130D. Для сборки нужны обычная 39t02 и v37.
