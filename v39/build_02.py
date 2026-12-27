@@ -1,4 +1,5 @@
 """39t02. Build from the standard 39t01 ROM and the repository's renderlab."""
+import argparse
 import hashlib
 from pathlib import Path
 import struct
@@ -287,6 +288,11 @@ def build(data):
 
 
 if __name__ == '__main__':
-    dst = build(Path(sys.argv[1]).read_bytes())
-    Path(sys.argv[2]).write_bytes(dst)
-    print(dst[398:400].hex(), hashlib.sha256(dst).hexdigest())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('source',type=Path)
+    parser.add_argument('output',type=Path)
+    args = parser.parse_args()
+    dst = build(args.source.read_bytes())
+    with args.output.open('xb') as f:
+        f.write(dst)
+    print(dst[398:400].hex().upper(), hashlib.sha256(dst).hexdigest())

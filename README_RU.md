@@ -1,6 +1,6 @@
 # Cyber-Cop / Corporation — улучшение версии для Sega Mega Drive / Genesis
 
-**Тестовая ветка wip · [39t01](docs/reverse-engineering/TEST_39T01.md)**. Порог перегруза повышен на 10. В Debug HUD видны нагрузка и вес предмета.
+**Тестовая ветка wip · [39t02](docs/reverse-engineering/TEST_39T02.md)**. Бочки видны на увеличенной дальности. Взрыв открывает крышу на обеих картах Parking. В Debug HUD виден статус маски стен.
 
 **[English README](README.md)** · **Русский**
 

@@ -1,6 +1,6 @@
 # Cyber-Cop / Corporation — Genesis Improvement Project
 
-**Test branch wip · [39t01](docs/reverse-engineering/TEST_39T01.md)**. Each agent can carry 10 more units before slowing down. Debug HUD now shows total load and selected item weight.
+**Test branch wip · [39t02](docs/reverse-engineering/TEST_39T02.md)**. Barrels now follow extended draw distance. Bombs open the roof on both Parking maps. The debug HUD shows whether the static wall mask is active.
 
 **English** · [Русский README](README_RU.md)
 
