@@ -1,3 +1,11 @@
+# 39t03 · стальной робот D в Mission Disk · 28.12.2026
+
+Рабочая база [fc82c36](https://github.com/Valetos2/Cyber-Cop-Genesis-mod/commit/fc82c36143da861ef7a4c090c0fe1ce09b1e34d8). [Сборка, хеши и замеры](docs/reverse-engineering/TEST_39T03.md).
+
+- CONFIRMED. D принят для Warehouse, L1 и L2. Один набор кадров заменяет две версии рисунка. Кэш кресел снова работает. Остаток в конце ROM 73 474 байта, MD 130D. Для сборки нужны обычная 39t02 и v37.
+- CONFIRMED. Linux, M68000 Unicorn и Genesis Plus GX. 60 кадров совпали с D All3. В тесте 16 кресел добавка к времени отрисовки относительно 39t02 снизилась с 17,06% до 1,36%. Пройдены проверки спрайтов, обеих кампаний, карты Parking, нагрузки и SRAM.
+- OPEN. Проверки в прохождении и на приставке. В специальных палитрах теперь остаётся та же вертикальная штриховка.
+
 # 39t02 · эксперимент с палитрой робота Mission Disk · 28.12.2026
 
 Рабочая база [39t02](https://github.com/Valetos2/Cyber-Cop-Genesis-mod/commit/93720277447e9022ca4aadef77f8c49961aebf47). [Сборка, сравнение и хеши](docs/reverse-engineering/ROBOT_BLUE_39T02.md).
