@@ -1,6 +1,8 @@
 """MARS side of the paired cartridge build. Only the 68000 uses ROM after boot."""
 
-BUILD = '01'
+import mars_queue
+
+BUILD = '02'
 
 # Executed only when the standard HUD has already saved all registers.
 # Publish one atomic 16-bit value. Never wait for the coprocessors during play.
@@ -29,6 +31,7 @@ def gate(start):
     bne.s 3b
 4:  cmpi.l #0x53333258,0x24(a0)
     bne.s 4b
+    move.w #0,0x26(a0)
     move.b #1,7(a0)
     lea -2.w,sp
     jmp {start}
@@ -43,9 +46,10 @@ SH2 = r"""
     .rept 2
     .long 0x06000000+(\entry-vectors),\stack
     .endr
-    .rept 67
+    .rept 66
     .long 0x06000000+(halt-vectors)
     .endr
+    .long 0x06000000+(vint-vectors)
     .long 0x06000000+(\reset-vectors)
     .endm
 vectors:
@@ -114,9 +118,29 @@ msp:  .long 0x06040000
 ssp:  .long 0x0603f000
 
 ! Slave. A ring of 50/60 one-byte flags records the most recent second.
-! COMM8 is the completed MD frame number, COMM10 the video tick from Master.
+! COMM8 is the completed MD frame number. Slave counts V-INTs even when
+! the Master has handed the VDP to the 68000. Reserve r1/r3/r8 for the ISR.
 ! COMM12 is zero if inactive, 99 while warming up, then frames per second.
+vint:
+    mov.w r8,@r3
+    add #1,r8
+    rte
+    mov.w r8,@r1
 meter:
+    mov #0,r8
+    mov r11,r1
+    add #10,r1
+    mov r11,r3
+    add #-10,r3
+    mov.w r8,@r3
+    mov r11,r4
+    add #-31,r4
+    mov #8,r0
+    mov.b r0,@r4
+    mov #11,r0
+    shll2 r0
+    shll2 r0
+    ldc r0,sr
     mov #0,r14
     mov #0,r12
     mov #0,r10
@@ -163,15 +187,15 @@ sample:
     bra store
     nop
 replace:
-    mov.b @r6,r1
-    sub r1,r9
+    mov.b @r6,r2
+    sub r2,r9
 store:
     mov.b r4,@r6
     add r4,r9
     add #1,r6
-    mov r6,r1
-    sub r7,r1
-    cmp/eq r13,r1
+    mov r6,r2
+    sub r7,r2
+    cmp/eq r13,r2
     bf nowrap
     mov r7,r6
 nowrap:
@@ -226,16 +250,25 @@ switch_bank:
     bsr prepare
     nop
 next_vbl:
+    mov.w @(4,r11),r0
+    cmp/eq #1,r0
+    bf poll_next_vbl
+    bsr worker
+    nop
+poll_next_vbl:
     mov.w @(10,r12),r0
     cmp/pz r0
     bf next_vbl
 enter_vbl:
+    mov.w @(4,r11),r0
+    cmp/eq #1,r0
+    bf poll_enter_vbl
+    bsr worker
+    nop
+poll_enter_vbl:
     mov.w @(10,r12),r0
     cmp/pz r0
     bt enter_vbl
-    add #1,r14
-    mov r14,r0
-    mov.w r0,@(10,r11)
     mov.w @(12,r11),r0
     cmp/eq r10,r0
     bt next_vbl
@@ -409,3 +442,4 @@ def glyphs():
 
 
 SH2 += '\n'.join(glyphs()) + '\n.balign 4\n'
+SH2 += mars_queue.WORKER

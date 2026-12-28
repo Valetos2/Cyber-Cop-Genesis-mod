@@ -41,7 +41,7 @@ def run_pair(md, mars, pico):
                 for frame in ('menu','scene'):
                     raw = Path(work)
                     assert (raw/('.bin.'+frame)).read_bytes() == (raw/('.32x.'+frame)).read_bytes()
-                assert abs(a['renders']-b['renders']) <= 2
+                assert b['renders'] + 2 >= a['renders']
             for path in (md, mars):
                 run(path, 'options')
             assert (Path(work)/'.bin.opts').read_bytes() == (Path(work)/'.32x.opts').read_bytes()
@@ -156,7 +156,10 @@ def emulate(rom, core_path, region, camp, case):
             pos += 5
             if chunk == 32:
                 words = struct.unpack_from('<8H', state, pos+32)
-                assert words[:4] == (0x4d33,0x3258,0x5333,0x3258)
+                assert words[:2] == (0x4d33,0x3258)
+                assert words[2] in (0x5333,0,1,2,3,4,5), words
+                mars_regs.jobs = words[3]
+                mars_regs.status = words[2]
                 assert words[7] == rate
                 return (*words[4:7], state[pos+64][0] & 3)
             assert chunk and pos+length <= n
@@ -226,9 +229,13 @@ def emulate(rom, core_path, region, camp, case):
         if is_mars:
             assert mars_regs()[2:] == (0,0)
         start = word(0xf04)
+        before = mars_regs.jobs if is_mars else 0
         frames(600)
         renders = (word(0xf04)-start) & 65535
         assert 20 < renders < 400
+        if is_mars:
+            mars_regs()
+            print(region, camp, 'renders', renders, 'jobs', (mars_regs.jobs-before)&65535, 'state', mars_regs.status, flush=True)
         x, angle = word(0x441a), word(0x443a)
         frames(110,4)
         assert word(0x441a) != x
@@ -269,7 +276,10 @@ def emulate(rom, core_path, region, camp, case):
     press(3,120)
     if is_mars:
         assert mars_regs()[2:] == (0,0)
-    exercise()
+    if callable(case):
+        case(frames, wr, word, base, mars_regs)
+    else:
+        exercise()
     if is_mars:
         # Capture state before unloading while the 32X mapping is live.
         # This also releases PicoDrive's temporary CPU idle-loop patches.

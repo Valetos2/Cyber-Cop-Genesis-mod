@@ -124,7 +124,12 @@ def build(md, sdk_file):
     require(md[0x2d837a:0x2d8380] == struct.pack(">HI", 0x3839, 0xffff2798), "HUD hook")
     rom[0x2d837a:0x2d8380] = jmp(0x3f0900)
     rom[0x3f0900:0x3f0900+len(hud)] = hud
-    require(0x3f0900+len(hud) <= SH, 'HUD hook overflow')
+    queue = assemble(runtime.mars_queue.QUEUE)
+    hook = 0x3f0a00
+    require(0x3f0900+len(hud) <= hook and hook+len(queue) <= SH, '68000 hook overflow')
+    require(md[0x2126:0x212e] == bytes.fromhex('4eba1d884eba1d0e'), 'Visibility hook')
+    rom[0x2126:0x212e] = struct.pack('>HIH', 0x4eb9, hook, 0x600e)  # JSR / BRA.S $213c
+    rom[hook:hook+len(queue)] = queue
     sh = assemble(runtime.SH2, sh=True)
     require(GATE+len(gate) <= 0x3c0 and SH+len(sh) <= len(rom)-2 and len(sh)%4 == 0,
             'Invalid MARS layout')
