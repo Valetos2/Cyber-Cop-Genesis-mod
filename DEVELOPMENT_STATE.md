@@ -1,6 +1,6 @@
 # 39t03 · параллельная сборка Mega Drive и 32X · 28.12.2026
 
-Стартовый checkpoint [e66e56c](https://github.com/Valetos2/Cyber-Cop-Genesis-mod/commit/e66e56c77cfae8d557819e335b02ea325c1a757f) поверх 089ad44. [Как собрать и проверить обе версии](docs/reverse-engineering/MARS_39T03.md).
+Проверенный код [bd3644f](https://github.com/Valetos2/Cyber-Cop-Genesis-mod/commit/bd3644f251fa0eb151bc1f7d2356c5b8ba4a29c4). Первый запуск [e66e56c](https://github.com/Valetos2/Cyber-Cop-Genesis-mod/commit/e66e56c77cfae8d557819e335b02ea325c1a757f) поверх 089ad44. [Как собрать и проверить обе версии](docs/reverse-engineering/MARS_39T03.md).
 
 - Для дальнейших тестов собирать MD и 32X из одного результата. Игровые изменения вносить в MD, платформенные в mars32x. Беречь последний банк под 32X. При обновлении входа сверять карту и запускать check_pair.py. Ветка main остаётся на v38.
 - CONFIRMED. 39t03 MD 130D и 32X 01 3C7E. Оба SH-2 работают, дополнительный счётчик FPS виден через Debug HUD. PicoDrive libretro Linux x86-64, NTSC и PAL. Совпали кадры меню и стартовых видов обеих кампаний, темп в них, настройки SRAM. Проверены движение, программный сброс и загрузка записи лифта в обе стороны.
