@@ -2,6 +2,12 @@
 
 База [39t03](https://github.com/Valetos2/Cyber-Cop-Genesis-mod/commit/b3e5c7e1c4739a5fc8fad0b80402d237c3581a68). [Извлечение и проверки](docs/reverse-engineering/VR_39T03.md). Основная разработка Mega Drive и 32X продолжается отдельно.
 
+[Контрольная точка VR 0.1](https://github.com/Valetos2/Cyber-Cop-Genesis-mod/commit/08005f27e004e8191cb5916b74e1ef45ebaa313b). Проверка от 28.12.2026 на Linux с Godot 4.8. Контрольные суммы SHA-256 для сверки локальных файлов.
+
+- Cyber-Cop_VR_01_PICO.apk — `c7505f0c51894784745476216f2d887097b12557dce3104db003c2f062049682`
+- Cyber-Cop_VR_01_QUEST.apk — `e9de43220052b5e5afe9d283371c0c414d92f34771652491db8cc199b01b3b9f`
+- Cyber-Cop_VR_01_Source.zip — `0cccdce2d07dcb265bb64d95f71e7878748af91a8a1502be6932637d8304b625`
+
 - CONFIRMED. Две кампании, 32 этажа, 224 точки. В vr лежат локальный экстрактор из MD и проверка данных и APK. Проект Godot 4.8 сохранён отдельно в Cyber-Cop_VR_01_Source.zip. Получены две подписанные сборки с разными профилями OpenXR. Проверки на Linux с имитацией ввода и ресурсами обоих APK прошли.
 - OPEN. Первый тест на PICO 4, затем Quest. Проверить стереоскопию, трекинг, кнопки, скорость и масштаб. Игровая логика и звук пока отсутствуют. Не публиковать сцены и APK с извлечёнными данными игры.
 
