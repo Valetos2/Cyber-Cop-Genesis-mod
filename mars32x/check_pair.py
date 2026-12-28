@@ -41,7 +41,7 @@ def run_pair(md, mars, pico):
                 for frame in ('menu','scene'):
                     raw = Path(work)
                     assert (raw/('.bin.'+frame)).read_bytes() == (raw/('.32x.'+frame)).read_bytes()
-                assert b['renders'] + 2 >= a['renders']
+                assert a['renders']-2 <= b['renders'] <= a['renders']+10
             for path in (md, mars):
                 run(path, 'options')
             assert (Path(work)/'.bin.opts').read_bytes() == (Path(work)/'.32x.opts').read_bytes()
@@ -159,7 +159,6 @@ def emulate(rom, core_path, region, camp, case):
                 assert words[:2] == (0x4d33,0x3258)
                 assert words[2] in (0x5333,0,1,2,3,4,5), words
                 mars_regs.jobs = words[3]
-                mars_regs.status = words[2]
                 assert words[7] == rate
                 return (*words[4:7], state[pos+64][0] & 3)
             assert chunk and pos+length <= n
@@ -235,7 +234,9 @@ def emulate(rom, core_path, region, camp, case):
         assert 20 < renders < 400
         if is_mars:
             mars_regs()
-            print(region, camp, 'renders', renders, 'jobs', (mars_regs.jobs-before)&65535, 'state', mars_regs.status, flush=True)
+            jobs = (mars_regs.jobs-before)&65535
+            assert abs(jobs-renders) <= 1, (jobs, renders)
+            print(region, camp, 'renders', renders, 'accepted', jobs, flush=True)
         x, angle = word(0x441a), word(0x443a)
         frames(110,4)
         assert word(0x441a) != x
