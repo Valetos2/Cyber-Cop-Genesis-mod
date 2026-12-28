@@ -1,3 +1,10 @@
+# VR 0.1 · автономная прогулка · 28.12.2026
+
+База [39t03](https://github.com/Valetos2/Cyber-Cop-Genesis-mod/commit/b3e5c7e1c4739a5fc8fad0b80402d237c3581a68). [Извлечение и проверки](docs/reverse-engineering/VR_39T03.md). Основная разработка Mega Drive и 32X продолжается отдельно.
+
+- CONFIRMED. Две кампании, 32 этажа, 224 точки. В vr лежат локальный экстрактор из MD и проверка данных и APK. Проект Godot 4.8 сохранён отдельно в Cyber-Cop_VR_01_Source.zip. Получены две подписанные сборки с разными профилями OpenXR. Проверки на Linux с имитацией ввода и ресурсами обоих APK прошли.
+- OPEN. Первый тест на PICO 4, затем Quest. Проверить стереоскопию, трекинг, кнопки, скорость и масштаб. Игровая логика и звук пока отсутствуют. Не публиковать сцены и APK с извлечёнными данными игры.
+
 # 39t03 · параллельная сборка Mega Drive и 32X · 28.12.2026
 
 Проверенный код [bd3644f](https://github.com/Valetos2/Cyber-Cop-Genesis-mod/commit/bd3644f251fa0eb151bc1f7d2356c5b8ba4a29c4). Первый запуск [e66e56c](https://github.com/Valetos2/Cyber-Cop-Genesis-mod/commit/e66e56c77cfae8d557819e335b02ea325c1a757f) поверх 089ad44. [Как собрать и проверить обе версии](docs/reverse-engineering/MARS_39T03.md).
