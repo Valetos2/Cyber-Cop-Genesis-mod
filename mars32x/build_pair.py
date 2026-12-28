@@ -5,6 +5,7 @@ import argparse
 import os
 import re
 import struct
+import sys
 import subprocess
 import tempfile
 
@@ -89,7 +90,7 @@ def move_frontend(src, rom):
         else:
             continue
         struct.pack_into('>h', block, pc-START+2, stub-(pc+delta+2))
-    require(calls == 77 and NEW+len(block) <= SH, 'Frontend layout changed')
+    require(calls == 77 and NEW+len(block) <= 0x3f0800, 'Frontend layout changed')
     rom[NEW:NEW+len(block)] = block
     for pc in RETURNS:
         op, dst = struct.unpack_from('>HI', src, pc)
@@ -119,6 +120,11 @@ def build(md, sdk_file):
     rom[0xffbe:0xffc4] = jmp(0x3f0800)
     boot = boot_code(sdk_file)
     gate = assemble(runtime.gate(NEW))
+    hud = assemble(runtime.HUD)
+    require(md[0x2d837a:0x2d8380] == struct.pack(">HI", 0x3839, 0xffff2798), "HUD hook")
+    rom[0x2d837a:0x2d8380] = jmp(0x3f0900)
+    rom[0x3f0900:0x3f0900+len(hud)] = hud
+    require(0x3f0900+len(hud) <= SH, 'HUD hook overflow')
     sh = assemble(runtime.SH2, sh=True)
     require(GATE+len(gate) <= 0x3c0 and SH+len(sh) <= len(rom)-2 and len(sh)%4 == 0,
             'Invalid MARS layout')
@@ -149,17 +155,23 @@ def main():
     parser.add_argument('md', type=Path)
     parser.add_argument('md_start', type=Path, help='marsdev examples/32x-skeleton/md_src/md_start.s')
     parser.add_argument('out', type=Path)
+    parser.add_argument('--test-with', type=Path, help='PicoDrive libretro core for the pair test')
     args = parser.parse_args()
     md = args.md.read_bytes()
     cart = build(md, args.md_start)
     args.out.mkdir(exist_ok=True, parents=True)
+    paths = []
     for name, data in [('Cyber-Cop_'+REV+'.bin', md),
                        ('Cyber-Cop_'+REV+'_32X_'+runtime.BUILD+'.32x', cart)]:
         path = args.out/name
+        paths.append(path)
         if not path.exists() or path.read_bytes() != data:
             require(path.resolve() != args.md.resolve(), 'Refusing to overwrite input')
             path.write_bytes(data)
         print(name, f'{checksum(data):04X}', sha256(data).hexdigest())
+    if args.test_with:
+        subprocess.run([sys.executable, Path(__file__).with_name('check_pair.py'), *paths,
+                        args.test_with], check=True)
 
 
 if __name__ == '__main__':
