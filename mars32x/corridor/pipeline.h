@@ -4,6 +4,12 @@
 #ifndef ROUTE
 #define ROUTE 0
 #endif
+#ifndef MD_LINK
+#define MD_LINK 0
+#endif
+#if MD_LINK && ROUTE!=1
+#error "68000 camera transmitter supplies the G walk"
+#endif
 #ifndef DUAL
 #define DUAL 0
 #endif
@@ -25,6 +31,9 @@
 #include "parts.h"
 #include "controls.h"
 #define INTERACTIVE (ROUTE==7)
+#if SPLIT && (!DUAL || ROUTE==0 || INTERACTIVE || GEOM_ONLY)
+#error "Split-screen benchmark requires DUAL=1 and a moving, non-interactive route"
+#endif
 typedef struct {
     Camera c;
     int serial,step,when,built,blocks,faces;
@@ -38,8 +47,7 @@ static inline void submit_faces(Frame *f){
     f->faces=collect(f->job,f->c,INTERACTIVE?f->layer==ALL:DETAIL);
 }
 #include "hud.h"
-static inline void output_frame(Frame *f){
-    int taken=COMM[1];
+static inline void raster(Frame *f){
     if(!GEOM_ONLY){
         if(INTERACTIVE)stats(f);
         heading=f->c.heading;
@@ -49,12 +57,25 @@ static inline void output_frame(Frame *f){
         else if(DUAL||DETAIL||INTERACTIVE){
             for(int i=0;i<f->faces;i++)paint(&f->job[i]);
         }else draw_packets();
-        if(ROUTE)for(int j=0;j<W/2;j++)FB[0x9000+j]=f->occlusion[j];
     }else FENCE();
+}
+static inline void output_frame(Frame *f){
+    int taken=COMM[1];
+#if SPLIT
+    first_column=0;
+    raster(f);
+    while(COMM[4]){}
+    FENCE();
+#else
+    raster(f);
+#endif
+    if(ROUTE && !GEOM_ONLY)for(int j=0;j<W/2;j++)FB[0x9000+j]=f->occlusion[j];
     COMM[0]=f->serial;
-    COMM[3]=0x300+ROUTE;
-    COMM[6]=f->c.x;
-    COMM[7]=f->c.heading;
+    if(!MD_LINK){
+        COMM[3]=0x300+ROUTE;
+        COMM[6]=f->c.x;
+        COMM[7]=f->c.heading;
+    }
     FB[240]=f->serial;FB[241]=f->step;FB[242]=f->c.x;FB[243]=f->c.z;
     FB[244]=f->c.heading;FB[245]=f->blocks;FB[246]=ROUTE+256*DUAL;FB[247]=f->when;
     FB[248]=COMM[1];FB[249]=f->built;FB[250]=taken;FB[251]=f->faces;FB[255]=0x4303;
@@ -64,6 +85,7 @@ static inline void output_frame(Frame *f){
          * Do not switch banks twice before active scanout resumes. */
         while(FS&0x8000){}
         swap();
+        if(INTERACTIVE)set_trim(f->hidden);
     }
 }
 static inline void consume(void){
@@ -71,7 +93,12 @@ static inline void consume(void){
         int job=COMM[4];
         if(job!=1 && job!=2)continue;
         FENCE();
+#if SPLIT
+        first_column=96;
+        raster(slot(job-1));
+#else
         output_frame(slot(job-1));
+#endif
         FENCE();
         COMM[4]=0;
     }
@@ -91,8 +118,25 @@ static inline void run(void){
     }
     for(;;){
         int x=7398,z=10006,angle=246;
-        if(INTERACTIVE){
-            pilot(&user,COMM[2]);
+        if(MD_LINK){
+            u16 request;
+            while(!((request=COMM[3])&0x8000)){}
+            x=COMM[6];z=COMM[7];angle=request&1022;
+            if(!BURST || n+1!=FRAMES*BURST)COMM[3]=0;
+        }else if(INTERACTIVE){
+#if LOW_LAG
+            /* During manual play, sample after the last presentation.
+             * Tour and Test keep both pipeline slots busy. */
+            if(DUAL && user.mode==FREE)while(COMM[4]){}
+#endif
+            unsigned pad=COMM[2];
+#if SYNC_PAD
+            /* 68000 and SH-2 wake on the same V-INT. Give the controller
+             * reader time to publish this tick's buttons, bounded even
+             * if a reset or a stalled controller interrupts the producer. */
+            for(int guard=0;guard<384 && pad>>8!=(COMM[1]&255);guard++)pad=COMM[2];
+#endif
+            pilot(&user,pad&255);
             x=user.x;z=user.z;angle=user.yaw;
             step=user.shown;
         }else if(ROUTE==6){
@@ -125,6 +169,7 @@ static inline void run(void){
             while(COMM[4]){}
             FENCE();
             COMM[4]=index+1;
+            if(SPLIT)output_frame(f);
         }else output_frame(f);
         if(++step==FRAMES)step=0;
         if(BURST && n==FRAMES*BURST){

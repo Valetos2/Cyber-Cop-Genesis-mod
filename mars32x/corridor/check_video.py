@@ -57,7 +57,8 @@ def check(trace,video,reference,hz=60,strict=True,full=False):
     result=dict(series=reference.stem,hz=hz,views=len(ref),ticks=ticks,rate=round(hz*len(ref)/ticks,3),
         visible_changes=changes,matching=len(ref)-len(errors),pixels=sum(errors.values()),max_error=max(errors.values(),default=0),
         max_packets=max(counters),saturated=overflows,intervals=dict(intervals),sha=sha256(b''.join(p for _,_,p in frames)).hexdigest())
-    result.update(depth_match=len(ref)-len(wrong_depth),depth_errors=sum(wrong_depth.values()))
+    result.update(depth_match=len(ref)-len(wrong_depth),depth_errors=sum(wrong_depth.values()),
+                  changed=list(errors.items()))
     print(result,flush=True)
     if errors:print('differences',list(errors.items())[:10])
     if wrong_depth:print('depth differences',list(wrong_depth.items())[:10])

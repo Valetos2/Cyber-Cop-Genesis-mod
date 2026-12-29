@@ -25,21 +25,27 @@ def compile_sh(out,defs):
     blob=(out/'sh.bin').read_bytes()
     return blob+bytes((-len(blob))%4)
 
-def compile_md(out):
+def compile_md(out,defs):
     pre=os.environ.get('M68K_PREFIX','m68k-elf-')
     def asm(code):
         run(pre+'as','-m68000','--register-prefix-optional','-o',out/'md.o','-',input=code.encode())
         run(pre+'objcopy','-O','binary',out/'md.o',out/'md.bin')
         return (out/'md.bin').read_bytes()
-    return asm(source.runtime.gate(0x900)),asm((HERE/'pad.s').read_text(encoding='ascii'))
+    prefix='.equ SEND_G_CAMERA,1\n' if 'MD_LINK=1' in defs else ''
+    if 'SYNC_PAD=1' in defs:prefix+='.equ STAMP_PAD,1\n'
+    return asm(source.runtime.gate(0x900)),asm(prefix+(HERE/'pad.s').read_text(encoding='ascii'))
 
 def generate(base,dst,defs):
     assert __debug__ and sha256(base).hexdigest()==BASE
+    if 'ROUTE=7' in defs:
+        defs=list(defs)
+        for option in ('SYNC_PAD','LOW_LAG'):
+            if not any(d.split('=')[0]==option for d in defs):defs.append(option+'=1')
     boot=base[0x3f0:0x800]
     assert sha256(boot).hexdigest()==source.BOOT_SHA
     out=dst.parent
     out.mkdir(parents=True,exist_ok=True)
-    gate,pad=compile_md(out)
+    gate,pad=compile_md(out,defs)
     code=compile_sh(out,defs)
     assert len(gate)<=0xa0 and len(pad)<=0x700 and 0x240<len(code)<=0x38000
     image=bytearray(0x80000)

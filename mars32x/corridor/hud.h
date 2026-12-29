@@ -107,9 +107,15 @@ static void map_view(Camera c){
 typedef struct { int panel,fps,yaw,mode,layer,draws; } Last;
 static Last panels[2];
 static int interval,completed,rate,hz;
+static int hidden_palette;
 static void stats_reset(void){
-    interval=-1;completed=0;rate=0;hz=0;
+    interval=-1;completed=0;rate=0;hz=0;hidden_palette=0;
     for(int i=0;i<2;i++)panels[i].panel=0;
+}
+static inline void set_trim(int hidden){
+    if(hidden==hidden_palette)return;
+    for(int k=0;k<COUNT(colors);k++)CRAM[BG+k]=hidden?colors[0]:colors[k];
+    hidden_palette=hidden;
 }
 static void stats(Frame *f){
     int tick=COMM[1];
@@ -125,10 +131,9 @@ static void stats(Frame *f){
         }
     }
     Last *d=&panels[FS&1];
-    if(f->hidden){
-        if(d->panel){bank_init();d->panel=0;}
-        return;
-    }
+    /* The HUD owns CRAM 16 and above. Blank just that palette at VBlank.
+     * Each bank keeps its border when hidden and refreshes the numbers on return. */
+    if(f->hidden && d->panel)return;
     if(!d->panel){
         panel();
         d->fps=d->yaw=d->mode=d->draws=d->layer=-1;

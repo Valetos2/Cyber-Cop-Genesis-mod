@@ -8,6 +8,21 @@ typedef struct { s16 axis,lo,hi; } Barrier;
 typedef struct { u16 x,y,z,offset; u8 w,h,ground,reserved; } Prop;
 #include "scene.h"
 #define COUNT(a) ((int)(sizeof(a)/sizeof((a)[0])))
+#ifndef SPLIT
+#define SPLIT 0
+#endif
+#if SPLIT
+/* Fixed callee-saved registers are private to each SH-2. This benchmark
+ * confines all stores, including edge writes, to a 96-column strip. */
+register int first_column __asm__("r13");
+register int heading __asm__("r12");
+#define X0 first_column
+#define X1 (first_column+96)
+#else
+static int heading;
+#define X0 0
+#define X1 W
+#endif
 static inline int max(int a,int b){return a>b?a:b;}
 static inline int min(int a,int b){return a<b?a:b;}
 static inline int clamp(int x,int a,int b){return min(max(x,a),b);}
@@ -26,7 +41,7 @@ static inline int quot(int dividend,int divisor){
     return dividend/divisor;
 }
 static inline void span(int a,int b,int y,int c){
-    int lo=max(0,min(a,b)),hi=min(W-1,max(a,b));
+    int lo=max(X0,min(a,b)),hi=min(X1-1,max(a,b));
     if(lo>hi)return;
     volatile u8 *dst=VIEW+(127-y)*PITCH;
 #ifdef BYTE_SPANS
@@ -57,7 +72,7 @@ static inline void band(int x,int xx,int y,int end,int color){
 #if defined(SLOW_BAND) || defined(BYTE_SPANS)
     for(;y<=end;y++)span(x,xx,y,color);
 #else
-    int l=max(0,min(x,xx)),r=min(W-1,max(x,xx))+1;
+    int l=max(X0,min(x,xx)),r=min(X1-1,max(x,xx))+1;
     if(l>=r || y>end)return;
     volatile u8 *dst=VIEW+(127-end)*PITCH;
     u32 ink=(u32)color*0x01010101u;
@@ -125,7 +140,7 @@ static inline void stripe(Point a,int far,int *lo,int *hi){
     }
 }
 static inline void seam(Point a,int far){
-    if((unsigned)a.x>=W)return;
+    if(a.x<X0 || a.x>=X1)return;
     int low=max(0,a.lo),high=min(127,a.hi);
 #ifndef READ_EDGES
     /* Both vertical edges are covered by the fresh opaque quad. The near
@@ -141,7 +156,6 @@ static inline void seam(Point a,int far){
         if(c>=2 && c<=7 && !(far && (c==3 || c==4)))*p=1;
     }
 }
-static int heading;
 static void wall(Point a,Point b,int vertical){
     int far=a.z>=4096 && a.z<8448 && b.z>=3584 && b.z<8704;
     int tone=shades[min(37,a.z>>8)];
@@ -175,7 +189,7 @@ static void wall(Point a,Point b,int vertical){
          * to a column interpolator here instead of drawing two triangles. */
         int dx=xb-xa;
         int dh=quot((hh-h)*65536,dx),dl=quot((ll-l)*65536,dx);
-        int start=max(xa,0),end=min(xb,191);
+        int start=max(xa,X0),end=min(xb,X1-1);
         int yh=h*65536+(start-xa)*dh,yl=l*65536+(start-xa)*dl;
         for(int x=start;x<=end;x++,yh+=dh,yl+=dl)
             for(int y=max(0,yl>>16);y<=min(127,yh>>16);y++)VIEW[(127-y)*PITCH+x]=tone+1;
@@ -186,11 +200,11 @@ edges:
 }
 static inline void clear_view(void){
     for(int y=0;y<H;y++){
-        volatile u32 *d=(volatile u32 *)(VIEW+y*PITCH);
+        volatile u32 *d=(volatile u32 *)(VIEW+y*PITCH+X0);
 #ifdef SLOW_CLEAR
-        for(int x=0;x<W/4;x++)d[x]=0;
+        for(int x=0;x<(X1-X0)/4;x++)d[x]=0;
 #else
-        for(int x=0;x<W/4;x+=12){
+        for(int x=0;x<(X1-X0)/4;x+=12){
             d[0]=0;d[1]=0;d[2]=0;d[3]=0;d[4]=0;d[5]=0;
             d[6]=0;d[7]=0;d[8]=0;d[9]=0;d[10]=0;d[11]=0;d+=12;
         }

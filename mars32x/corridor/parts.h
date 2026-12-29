@@ -8,18 +8,23 @@ static inline void billboard(Point p,int index){
     int w=p.lo,h=p.hi;
     int x0=p.x-w/2,y0=127-(p.z+h-h/2);
     int sx=quot(v->w*256,w),sy=quot(v->h*256,h);
-    int x1=min(W,x0+w),y1=min(H,y0+h+1);
+    int x1=min(X1,x0+w),y1=min(H,y0+h+1);
     for(int y=max(0,y0);y<y1;y++){
         const u8 *row=art+v->offset+(((y-y0)*sy)>>8)*v->w;
         volatile u8 *dest=VIEW+y*PITCH;
-        for(int x=max(0,x0);x<x1;x++){
+        for(int x=max(X0,x0);x<x1;x++){
             u8 ink=row[((x-x0)*sx)>>8];
             if(ink)dest[x]=ink;
         }
     }
 }
 static inline void paint(Face *p){
-    if(p->kind<2)wall(p->a,p->b,p->kind);
+    if(p->kind<2){
+#if SPLIT
+        if(p->a.z!=100 && p->b.z!=100 && (p->a.x>=X1 || p->b.x<X0))return;
+#endif
+        wall(p->a,p->b,p->kind);
+    }
     else if(p->kind==2){
         Point a=p->a,b=p->b;
         quad(a.x,b.x,a.lo,a.hi,b.lo,b.hi,9);
