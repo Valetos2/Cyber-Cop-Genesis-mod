@@ -98,8 +98,10 @@ public static class Viewer {
    Console.WriteLine("state size "+n);
    byte[] raw=new byte[131072], view=new byte[192*128];var comm=new int[8];
    using(var trace=new StreamWriter("trace.csv"))
+   using(var strip=dump?new FileStream("depth.bin",FileMode.Create):null)
    using(var stream=dump?new FileStream("views.bin",FileMode.Create):null){
-    trace.WriteLine("vblank,mode,bank,frame,tick,pad,state,ready,status,x,angle");
+    trace.WriteLine("vblank,mode,bank,frame,tick,pad,state,ready,status,x,angle,shown,step,camera_x,camera_z,yaw,packets,flags,when,rendered,draw,work,phase,extra,extra2,extra3,marker");
+    var label=new int[16];
     for(current=1;current<=frames;current++){
       keymask=input[current];retro_run();
       bool snap=snaps.Contains(current.ToString());
@@ -118,13 +120,18 @@ public static class Viewer {
           for(int k=0;k<8;k++)comm[k]=Marshal.ReadInt16(block,pos+32+k*2)&65535;
           if(snap)Console.WriteLine("FB "+current+" mode="+mode+" bank="+bank+" comm="+String.Join(" ",comm));
         }
-        if(kind==37&&bank>=0&&len==262144&&(snap||dump)){
+        if(kind==37&&bank>=0&&len==262144){
+          for(int k=0;k<16;k++)label[k]=Marshal.ReadInt16(block,pos+bank*131072+480+k*2)&65535;
+          if(!snap&&!dump){pos+=len;continue;}
           Marshal.Copy(IntPtr.Add(block,pos+bank*131072),raw,0,131072);
           for(int y=0;y<128;y++){
            int addr=2*BitConverter.ToUInt16(raw,2*(y+48))+64;
            for(int x=0;x<192;x++)view[y*192+x]=raw[(addr+(x^1))&131071];
           }
-          if(dump)stream.Write(view,0,view.Length);
+          if(dump){
+            stream.Write(view,0,view.Length);
+            for(int x=0;x<192;x++)strip.WriteByte(raw[0x12000+(x^1)]);
+          }
           if(snap)File.WriteAllBytes("f"+current+".idx",view);
         }
         if(snap&&current==frames&&(kind>=32||kind==2)){
@@ -133,7 +140,7 @@ public static class Viewer {
         }
         pos+=len;
       }
-      trace.WriteLine(current+","+mode+","+bank+","+String.Join(",",comm));
+      trace.WriteLine(current+","+mode+","+bank+","+String.Join(",",comm)+","+String.Join(",",label));
     }
    }
    Marshal.FreeHGlobal(block);

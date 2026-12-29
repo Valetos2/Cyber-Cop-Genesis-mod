@@ -78,6 +78,93 @@ def flat(name,typ,seq):
     return 'static const '+typ+' '+name+'[] = {\n'+''.join(
         '  '+','.join(map(str,seq[j:j+16]))+',\n' for j in range(0,len(seq),16))+'};\n'
 
+def angular(cart):
+    # Existing R32 offset lists used by all maps, also parsed in visibility_16.py.
+    # Convert to a direction mask per grid displacement. No projection data here.
+    offsets=[0]*(71*71)
+    for sector in range(64):
+        for base,k,step in [(0x2edd9e,((sector+4)&63)//8,4),(0x2edd9e,72+sector,4),
+                            (0x30bb66,sector,6),(0x30bb66,sector+64,6)]:
+            p=unpack_from('>I',cart,base+4*k)[0]
+            while word(cart,p)!=32767:
+                off=unpack_from('>h',cart,p)[0]
+                dx=(off+40)%80-40
+                dz=(dx-off)//80
+                assert -35<=dx<=35 and -35<=dz<=35
+                offsets[(dz+35)*71+dx+35]|=1<<sector
+                p+=step
+    masks=dict.fromkeys(offsets)
+    index={v:i for i,v in enumerate(masks)}
+    return [index[v] for v in offsets],flat('sectors','u32',[
+        n for mask in masks for n in (mask&0xffffffff,mask>>32)])
+
+def blocked(grid,x,z,dx,dz):
+    # The two conservative live slices from renderlab/live_14.py, evaluated
+    # once because this cartridge has no movable masonry or changing maps.
+    along=abs(dx)>abs(dz)
+    c,d=(dx,dz) if along else (dz,dx)
+    n=abs(c)
+    cuts=[]
+    for k in range(1,n-1):
+        m=k if c>0 else -k
+        l,h=sorted(((2*k-1)*d,(2*k+1)*d))
+        cuts.append([m+80*t if along else t+80*m
+                     for t in range(l//(2*n),1-(-h//(2*n)))])
+    for cut in sorted(cuts,key=len)[:2]:
+        if all(grid[x+80*z+t] for t in cut):return True
+    return False
+
+def occluders(grid,x,z):
+    # First continuous transverse wall in each cardinal direction (v11).
+    for i,(dx,dz) in enumerate(((1,0),(-1,0),(0,1),(0,-1))):
+        u,v=x+dx,z+dz
+        while 0<=u<80 and 0<=v<50 and not grid[v*80+u]:
+            u+=dx
+            v+=dz
+        if not (0<=u<80 and 0<=v<50):
+            yield (0,0,0)
+            continue
+        along,across=(u,v) if dx else (v,u)
+        row=lambda t:grid[80*t+u] if dx else grid[v*80+t]
+        lo=hi=across
+        while lo and row(lo-1):lo-=1
+        while hi<(49 if dx else 79) and row(hi+1):hi+=1
+        yield ((along+(i&1))*256,lo*256+64,hi*256+192)
+
+def pvs(cart,blocks,grid,maskids):
+    # Reuse the conservative 38t17 static masonry masks for the nine groups
+    # of four camera cells covering the G walk. Moving doors are not barriers.
+    base=unpack_from('>I',cart,0x3a682e+5*4)[0]
+    assert base==0x32527a
+    masks=[];pool=[];start=[];walls=[]
+    for group in range(6,15):
+        p=base+2*word(cart,base+2*(40+group))
+        raw=bytearray()
+        while len(raw)<125:
+            cmd=cart[p];p+=1
+            n=(cmd&127)+1
+            if cmd&128:raw.extend(cart[p:p+n]);p+=n
+            else:raw.extend(bytes(n))
+        assert len(raw)==125
+        masks.append(raw)
+    for z in range(38,41):
+        for x in range(27,58):
+            raw=masks[(x>>2)-6]
+            walls.extend(occluders(grid,x,z))
+            start.append(len(pool))
+            for i,(u,v,_,_) in enumerate(blocks):
+                bit=(49-v)//2*40+u//2
+                if not raw[bit//8]&(1<<(bit%8)):continue
+                dx=u-x;dz=v-z
+                if max(abs(dx),abs(dz))>35:continue
+                if blocked(grid,x,z,dx,dz):continue
+                entry=maskids[(dz+35)*71+dx+35]
+                if not entry:continue
+                pool.append(i<<16|entry)
+    assert len(pool)<65535
+    return (flat('zone','u16',start+[len(pool)])+flat('potential','u32',pool)
+            +array('barriers','Barrier',walls))
+
 def scene(cart,save,out):
     assert __debug__ and digest(cart)==MD and digest(save)==SAVE
     data=save[9336:9336+65536]
@@ -95,6 +182,19 @@ def scene(cart,save,out):
     text=array('sample','Edge',walls)+array('sprites','Run',runs)
     text+=flat('sine','s16',trigonometry)+flat('shades','u8',tones)
     text+=flat('inverse','u16',inverse)+flat('palette','u16',palette)+flat('cells','u8',grid)
+    # Partition by Z. Only static adjacency is known at build time.
+    rows=[]; rowbase=[]
+    for z in range(50):
+        rowbase.append(len(rows))
+        for x in range(80):
+            if not grid[z*80+x]:continue
+            bits=0
+            for j,(xx,zz) in enumerate(((x,z-1),(x+1,z),(x,z+1),(x-1,z))):
+                if 0<=xx<80 and 0<=zz<50 and not grid[zz*80+xx]:bits|=1<<j
+            if bits:rows.append((x,z,bits,0))
+    text+=array('blocks','Block',rows)+flat('rowbase','u16',rowbase+[len(rows)])
+    ids,angles=angular(cart)
+    text+=angles+pvs(cart,rows,grid,ids)
     out.mkdir(exist_ok=True,parents=True)
     (out/'scene.h').write_text(text,encoding='ascii')
     (out/'ref.idx').write_bytes(image)

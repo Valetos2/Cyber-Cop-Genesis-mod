@@ -2,7 +2,9 @@
 typedef struct { u8 x,z,xx,zz; } Edge;
 typedef struct { u8 order,x,y,n,color; } Run;
 typedef struct { int x,z,lo,hi; } Point;
-typedef struct { int x,z,s,c; } Camera;
+typedef struct { int x,z,s,c,heading; } Camera;
+typedef struct { u8 x,z,sides,reserved; } Block;
+typedef struct { s16 axis,lo,hi; } Barrier;
 #include "scene.h"
 #define COUNT(a) ((int)(sizeof(a)/sizeof((a)[0])))
 static inline int max(int a,int b){return a>b?a:b;}
@@ -12,7 +14,15 @@ static inline void span(int a,int b,int y,int c){
     int lo=max(0,min(a,b)),hi=min(W-1,max(a,b));
     if(lo>hi)return;
     volatile u8 *dst=VIEW+(127-y)*PITCH;
+#ifdef BYTE_SPANS
     for(int x=lo;x<=hi;x++)dst[x]=c;
+#else
+    u32 ink=(u32)c*0x01010101u;
+    int x=lo;
+    while((x&3)&&x<=hi)dst[x++]=c;
+    for(;x+3<=hi;x+=4)*(volatile u32 *)(dst+x)=ink;
+    for(;x<=hi;x++)dst[x]=c;
+#endif
 }
 static inline void slope(int xa,int xb,int ya,int yb,int sign,int color){
     if(ya==yb)return;
@@ -38,8 +48,11 @@ static inline Point project(Camera cam,int x,int z){
     int u=x*256-cam.x,v=z*256-cam.z;
     int depth=(u*cam.s+v*cam.c)>>15;
     int side=(u*cam.c-v*cam.s)>>15;
-    int t=max(1,depth);
-    return (Point){96+(side*256)/t,depth,69-231*256/t,69+281*256/t};
+    int t=depth<=0?100:depth;
+    int px=side*256/t;
+    if(px>32671)px=32512;
+    if(px< -32768)px=-32512;
+    return (Point){96+px,t,69-min(32512,231*256/t),69+min(32512,281*256/t)};
 }
 static inline void stripe(Point a,int far,int *lo,int *hi){
     if(far){
@@ -61,14 +74,46 @@ static inline void seam(Point a,int far){
         if(c>=2 && c<=7 && !(far && (c==3 || c==4)))*p=1;
     }
 }
-static void wall(Point a,Point b){
+static int heading;
+static void wall(Point a,Point b,int vertical){
     int far=a.z>=4096 && a.z<8448 && b.z>=3584 && b.z<8704;
     int tone=shades[min(37,a.z>>8)];
     quad(a.x,b.x,a.lo,a.hi,b.lo,b.hi,tone);
     int l,h,ll,hh;
     stripe(a,far,&l,&h);
     stripe(b,far,&ll,&hh);
-    quad(a.x,b.x,l,h,ll,hh,tone+1);
+    int xa=a.x,xb=b.x;
+    if(a.z==100 || b.z==100){
+        int sn=sine[heading/2],cs=sine[heading/2+128];
+        if(vertical){int t=sn;sn=cs;cs=-t;}
+        if(a.z==100 && b.z==100){
+            if(sn<=-256 || sn>=256)goto edges;
+        }else if(sn){
+            int van=96+cs*256/sn;
+            int x=a.z==100?b.x:a.x;
+            int bound=a.z==100?0:191;
+            if(x!=van && van>=-32768 && van<=32767 && x-van>=-32768 && x-van<=32767){
+                int low=69+((a.z==100?ll:l)-69)*(bound-van)/(x-van);
+                int high=69+((a.z==100?hh:h)-69)*(bound-van)/(x-van);
+                if(low>=-32768 && low<=32767 && high>=-32768 && high<=32767){
+                    if(a.z==100){xa=bound;l=low;h=high;}
+                    else {xb=bound;ll=low;hh=high;}
+                }
+            }
+        }
+    }
+    if(xb<xa || max(h,hh)<0 || min(l,ll)>127)goto edges;
+    if((h<ll || hh<l) && xb>xa){
+        /* Adjacent illuminated intervals no longer intersect. The MD changes
+         * to a column interpolator here instead of drawing two triangles. */
+        int dx=xb-xa;
+        int dh=(hh-h)*65536/dx,dl=(ll-l)*65536/dx;
+        int start=max(xa,0),end=min(xb,191);
+        int yh=h*65536+(start-xa)*dh,yl=l*65536+(start-xa)*dl;
+        for(int x=start;x<=end;x++,yh+=dh,yl+=dl)
+            for(int y=max(0,yl>>16);y<=min(127,yh>>16);y++)VIEW[(127-y)*PITCH+x]=tone+1;
+    }else quad(xa,xb,l,h,ll,hh,tone+1);
+edges:
     seam(a,a.z>=4096);
     seam(b,a.z>=4096);
 }
@@ -88,6 +133,6 @@ static void exact(Camera cam){
         if(j==COUNT(sample))break;
         Edge e=sample[j];
         Point l=project(cam,e.x,e.z),r=project(cam,e.xx,e.zz);
-        wall(l,r);
+        wall(l,r,e.x==e.xx);
     }
 }
