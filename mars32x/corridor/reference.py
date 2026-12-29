@@ -8,10 +8,10 @@ from struct import pack
 import time, csv
 
 class Walls:
-    def __init__(self,cart):
+    def __init__(self,cart,lit=False):
         self.md=Renderer(cart)
         def start(u,pc,size,user):
-            u.mem_write(BASE+0x8934,bytes(12288))
+            if not lit:u.mem_write(BASE+0x8934,bytes(12288))
             # Filter before the distance dispatcher. The far-object path
             # draws directly, so skipping just the final JSR misses it.
             end=int.from_bytes(u.mem_read(BASE+0x4fd4,4),'big')
@@ -43,6 +43,11 @@ def route(kind):
         for k in range(449):yield 7398+k*16,10006,256
     elif kind=='reverse':
         for k in range(449):yield 7398+k*16,10006,768
+    elif kind=='probe':
+        # Independently scattered positions over the whole controllable strip.
+        for k in range(1536):
+            m=((k+1)*2654435761)&0xffffffff
+            yield 7398+((m>>16)*7169>>16),9728+((m&65535)*768>>16),(m^(m>>11))&1022
     elif kind=='cross':
         for k in range(512):yield 7398+(k*2543%7169),10006+((k*137)%540-200),k*2
     else:raise ValueError(kind)
@@ -51,11 +56,11 @@ def view(data,x,z,ang):
     d=pose(data,x,z,ang,pitch=-1)
     return d
 
-def run(cart,save,out,kind,full):
+def run(cart,save,out,kind,full,lit=False):
     assert __debug__ and digest(cart)==MD and digest(save)==SAVE
     data=save[9336:9336+65536]
     out.mkdir(exist_ok=True,parents=True)
-    renderer=Walls(cart)
+    renderer=Walls(cart,lit=lit)
     if full:other=Renderer(cart)
     start=time.time()
     with (out/(kind+'.ref')).open('wb') as f,(out/(kind+'.csv')).open('w',newline='') as cf:
@@ -82,5 +87,6 @@ if __name__=='__main__':
     p.add_argument('out',type=Path)
     p.add_argument('routes',nargs='+')
     p.add_argument('--full',action='store_true')
+    p.add_argument('--lit',action='store_true',help='keep the MD background and lamps under the walls')
     a=p.parse_args()
-    for kind in a.routes:run(a.md.read_bytes(),a.save.read_bytes(),a.out,kind,a.full)
+    for kind in a.routes:run(a.md.read_bytes(),a.save.read_bytes(),a.out,kind,a.full,a.lit)

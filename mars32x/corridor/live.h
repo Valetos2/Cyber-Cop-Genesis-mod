@@ -12,14 +12,32 @@ static Packet batch[LIMIT];
 static Packet *ordered[LIMIT];
 static s8 cover[W];
 static int count;
+typedef struct { int key; Point p; } Corner;
+static Corner cache[256];
+static u32 generation;
+static void reset_cache(void){
+    for(int k=0;k<256;k++)cache[k].key=-1;
+    generation=0;
+}
 static inline Point vertex(Camera c,Block b,int j){
-    return project(c,b.x+(j==1 || j==2),b.z+(j>=2));
+    int x=b.x+(j==1 || j==2),z=b.z+(j>=2);
+#ifdef NO_CACHE
+    return project_grid(c,x,z);
+#else
+    int id=x+z*81;
+    int k=(id&255);
+    int key=(int)(id|generation);
+    if(cache[k].key!=key){
+        cache[k].p=project_grid(c,x,z);
+        cache[k].key=key;
+    }
+    return cache[k].p;
+#endif
 }
 static inline int hidden(Barrier b,int d,int t){
     return b.axis && d>=b.axis+256 && t*b.axis>d*b.lo && (t+256)*b.axis<d*b.hi;
 }
-static void build(Camera c){
-    int n=0;
+static inline Camera adjust(Camera c){
     int x0=c.x>>8,z0=c.z>>8;
     /* 39t04 holds the eye 80 units off adjacent solid blocks. */
     const u8 *local=cells+z0*80+x0;
@@ -27,6 +45,13 @@ static void build(Camera c){
     if(local[1])c.x=min(c.x,x0*256+176);
     if(local[-80])c.z=max(c.z,z0*256+80);
     if(local[80])c.z=min(c.z,z0*256+176);
+    return c;
+}
+static void build(Camera c){
+    if((generation+=8192)==0)reset_cache();
+    int n=0;
+    int x0=c.x>>8,z0=c.z>>8;
+    c=adjust(c);
 #ifndef FULL_GRID
     int group=(z0-38)*31+x0-27;
     Barrier block[4];
@@ -106,7 +131,7 @@ static void build(Camera c){
         r->visible=vis;
     }
 }
-static void draw_packets(void){
+static inline void draw_packets(void){
     for(int i=0;i<count;i++){
         Packet *r=ordered[i];
         if(!r->visible||r->depth>=8192)continue;

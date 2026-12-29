@@ -5,15 +5,16 @@ from collections import Counter
 from hashlib import sha256
 from struct import unpack
 
-def load(path):
+def load(path,full=False):
     with path.open('rb') as f:
         while header:=f.read(8):
             x,z,a,n=unpack('>4H',header)
             f.read(n*8)
-            yield (x,z,a),f.read(24576),f.read(192)
+            walls,depth=f.read(24576),f.read(192)
+            yield (x,z,a),(f.read(24576) if full else walls),depth
 
-def check(trace,video,reference,hz=60,strict=True):
-    ref=list(load(reference))
+def check(trace,video,reference,hz=60,strict=True,full=False):
+    ref=list(load(reference,full))
     frames=[]
     errors={}
     counters=Counter()
@@ -70,5 +71,6 @@ if __name__=='__main__':
     p.add_argument('reference',type=Path)
     p.add_argument('--hz',type=int,default=60)
     p.add_argument('--report-only',action='store_true')
+    p.add_argument('--full',action='store_true',help='compare the unfiltered MD frame in a --full reference')
     a=p.parse_args()
-    check(a.trace,a.pixels,a.reference,a.hz,not a.report_only)
+    check(a.trace,a.pixels,a.reference,a.hz,not a.report_only,a.full)

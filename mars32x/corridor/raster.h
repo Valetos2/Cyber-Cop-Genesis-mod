@@ -5,11 +5,26 @@ typedef struct { int x,z,lo,hi; } Point;
 typedef struct { int x,z,s,c,heading; } Camera;
 typedef struct { u8 x,z,sides,reserved; } Block;
 typedef struct { s16 axis,lo,hi; } Barrier;
+typedef struct { u16 x,y,z,offset; u8 w,h,ground,reserved; } Prop;
 #include "scene.h"
 #define COUNT(a) ((int)(sizeof(a)/sizeof((a)[0])))
 static inline int max(int a,int b){return a>b?a:b;}
 static inline int min(int a,int b){return a<b?a:b;}
 static inline int clamp(int x,int a,int b){return min(max(x,a),b);}
+/* Unsigned reciprocal multiplication, exact after at most one increment.
+ * Valid on SH-2 (DMULU.L + MACH) and on the desktop check build. */
+static inline int quot(int dividend,int divisor){
+#ifndef SLOW_DIV
+    if(divisor==1)return dividend;
+    if((unsigned)divisor<COUNT(recip)){
+        u32 n=dividend<0?0u-(u32)dividend:(u32)dividend;
+        u32 q=((unsigned long long)n*recip[divisor])>>32;
+        q+=(n-q*divisor >= (u32)divisor);
+        return dividend<0?-(int)q:(int)q;
+    }
+#endif
+    return dividend/divisor;
+}
 static inline void span(int a,int b,int y,int c){
     int lo=max(0,min(a,b)),hi=min(W-1,max(a,b));
     if(lo>hi)return;
@@ -34,7 +49,7 @@ static inline void slope(int xa,int xb,int ya,int yb,int sign,int color){
     int first=max(1,sign==1?-ya:ya-127);
     int last=min(n,sign==1?127-ya:ya);
     if(first>last)return;
-    int delta=((xa-xb)*65536)/(n+1);
+    int delta=quot((xa-xb)*65536,n+1);
     int x=xa*65536-first*delta;
     for(int i=first;i<=last;i++,x-=delta)span(x>>16,xb,ya+i*sign,color);
 }
@@ -45,15 +60,16 @@ static void quad(int x,int xx,int l,int h,int ll,int hh,int color){
     slope(x,xx,l,ll,-1,color);
 }
 static inline Point project(Camera cam,int x,int z){
-    int u=x*256-cam.x,v=z*256-cam.z;
+    int u=x-cam.x,v=z-cam.z;
     int depth=(u*cam.s+v*cam.c)>>15;
     int side=(u*cam.c-v*cam.s)>>15;
     int t=depth<=0?100:depth;
-    int px=side*256/t;
+    int px=quot(side*256,t);
     if(px>32671)px=32512;
     if(px< -32768)px=-32512;
-    return (Point){96+px,t,69-min(32512,231*256/t),69+min(32512,281*256/t)};
+    return (Point){96+px,t,69-min(32512,quot(231*256,t)),69+min(32512,quot(281*256,t))};
 }
+static inline Point project_grid(Camera c,int x,int z){return project(c,x*256,z*256);}
 static inline void stripe(Point a,int far,int *lo,int *hi){
     if(far){
         int mul=inverse[(a.z-3584)>>4];
@@ -107,7 +123,7 @@ static void wall(Point a,Point b,int vertical){
         /* Adjacent illuminated intervals no longer intersect. The MD changes
          * to a column interpolator here instead of drawing two triangles. */
         int dx=xb-xa;
-        int dh=(hh-h)*65536/dx,dl=(ll-l)*65536/dx;
+        int dh=quot((hh-h)*65536,dx),dl=quot((ll-l)*65536,dx);
         int start=max(xa,0),end=min(xb,191);
         int yh=h*65536+(start-xa)*dh,yl=l*65536+(start-xa)*dl;
         for(int x=start;x<=end;x++,yh+=dh,yl+=dl)
@@ -132,7 +148,7 @@ static void exact(Camera cam){
         }
         if(j==COUNT(sample))break;
         Edge e=sample[j];
-        Point l=project(cam,e.x,e.z),r=project(cam,e.xx,e.zz);
+        Point l=project_grid(cam,e.x,e.z),r=project_grid(cam,e.xx,e.zz);
         wall(l,r,e.x==e.xx);
     }
 }

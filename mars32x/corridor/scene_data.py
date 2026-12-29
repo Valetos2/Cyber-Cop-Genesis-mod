@@ -165,6 +165,36 @@ def pvs(cart,blocks,grid,maskids):
     return (flat('zone','u16',start+[len(pool)])+flat('potential','u32',pool)
             +array('barriers','Barrier',walls))
 
+def furniture(cart,d):
+    # Frozen G, immediately after the same update as the 39t04 target.
+    a=Renderer(cart).frame(d)
+    art=bytearray()
+    cache={}
+    props=[]
+    doors=[]
+    def add(x,y,z,frame,w,h,foot):
+        if frame not in cache:
+            cache[frame]=len(art)
+            table=unpack_from('>I',cart,0x34adc+4*frame)[0]
+            columns=unpack_from('>'+str(w//2)+'I',cart,table)
+            for row in range(h+1):
+                for ptr in columns:
+                    b=cart[ptr+row]
+                    art.extend((b>>4,b&15))
+        props.append((x,y,z,cache[frame],w,h,foot,0))
+    for k in range(0x4468,0x4f7e,86):
+        if word(a,k+2)!=0x8114:continue
+        x,y,z=unpack_from('>3H',a,k+8)
+        if 25<=x//256<=60 and 35<=z//256<=45:
+            add(x,y,z,word(a,k+32),32,16,1)
+    for z in range(35,46):
+        for x in range(25,61):
+            kind=d[0x305a+(49-z)*80+x]
+            if kind in (132,196):doors.append(((x<<8)|z)|(32768 if kind==196 else 0))
+            if kind==0x90:add(x*256+128,484,z*256+128,30,32,14,0)
+            if kind==0x49:add(x*256+128,468,z*256+128,8,32,22,0)
+    return flat('door_cells','u16',doors)+array('props','Prop',props)+flat('art','u8',art)
+
 def scene(cart,save,out):
     assert __debug__ and digest(cart)==MD and digest(save)==SAVE
     data=save[9336:9336+65536]
@@ -195,6 +225,27 @@ def scene(cart,save,out):
     text+=array('blocks','Block',rows)+flat('rowbase','u16',rowbase+[len(rows)])
     ids,angles=angular(cart)
     text+=angles+pvs(cart,rows,grid,ids)
+    text+=flat('recip','u32',[0,0]+[(1<<32)//k for k in range(2,9728)])
+    text+=flat('lights','u16',[(x<<8)|z for z in range(50) for x in range(80)
+                        if d[0x305a+(49-z)*80+x]==130])
+    near=[0]*(33*33)
+    for k in range(8):
+        p=unpack_from('>I',cart,0x2edd9e+4*k)[0]
+        while word(cart,p)!=32767:
+            off=unpack_from('>h',cart,p)[0]
+            dx=(off+40)%80-40
+            dz=(dx-off)//80
+            assert -16<=dx<=16 and -16<=dz<=16
+            near[(dz+16)*33+dx+16]|=1<<k
+            p+=4
+    text+=flat('near_mask','u8',near)
+    text+=flat('chord','u16',[word(cart,0x3d5210+2*i) for i in range(8193)])
+    disk=[]
+    for k in range(9):
+        ptr=unpack_from('>I',cart,0x299344+4*k)[0]
+        disk.extend([word(cart,ptr+2*j) for j in range(k+2)]+[0]*(8-k))
+    text+=flat('disk','u16',disk)
+    text+=furniture(cart,d)
     out.mkdir(exist_ok=True,parents=True)
     (out/'scene.h').write_text(text,encoding='ascii')
     (out/'ref.idx').write_bytes(image)
