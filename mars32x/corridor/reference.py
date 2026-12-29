@@ -43,6 +43,11 @@ def route(kind):
         for k in range(449):yield 7398+k*16,10006,256
     elif kind=='reverse':
         for k in range(449):yield 7398+k*16,10006,768
+    elif kind=='tour':
+        for k in range(1152):
+            dx=k if k<448 else 448 if k<576 else 1024-k if k<1024 else 0
+            rot=0 if k<448 else k-448 if k<576 else 128 if k<1024 else k-896
+            yield 7398+dx*16,10006,(246+4*rot)&1023
     elif kind=='probe':
         # Independently scattered positions over the whole controllable strip.
         for k in range(1536):

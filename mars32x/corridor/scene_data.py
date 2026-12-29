@@ -162,7 +162,24 @@ def pvs(cart,blocks,grid,maskids):
                 if not entry:continue
                 pool.append(i<<16|entry)
     assert len(pool)<65535
-    return (flat('zone','u16',start+[len(pool)])+flat('potential','u32',pool)
+    # Each camera cell sees at most 128 different sector masks. Pack
+    # a nine-bit masonry number and seven-bit local mask in one word.
+    used=sorted(set(e>>16 for e in pool))
+    remap={v:k for k,v in enumerate(used)}
+    assert len(used)<=512
+    packed=[];keys=[];key_base=[]
+    for a,b in zip(start,start[1:]+[len(pool)]):
+        key_base.append(len(keys))
+        local={}
+        for e in pool[a:b]:
+            mask=e&65535
+            packed.append(remap[e>>16]<<7|local.setdefault(mask,len(local)))
+        assert len(local)<=128
+        keys.extend(local)
+    assert len(keys)<65536
+    return (flat('zone','u16',start+[len(pool)])+flat('potential','u16',packed)
+            +flat('mask_base','u16',key_base)+flat('mask_id','u16',keys)
+            +array('nearby','Block',[blocks[k] for k in used])
             +array('barriers','Barrier',walls))
 
 def furniture(cart,d):

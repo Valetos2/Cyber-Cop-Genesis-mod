@@ -69,15 +69,14 @@ static void build(Camera c){
     }
     int quadrant=(c.heading>>4)&63;
     unsigned test=1u<<(quadrant&31);
+    const u16 *keys=mask_id+mask_base[group];
     for(int ip=zone[group];ip<zone[group+1];ip++){
-        u32 index=potential[ip];
-        if(!(test&sectors[2*(index&65535)+(quadrant>>5)]))continue;
-        int i=index>>16;
+        unsigned index=potential[ip];
+        if(!(test&sectors[2*keys[index&127]+(quadrant>>5)]))continue;
+        Block b=nearby[index>>7];
 #else
     for(int i=rowbase[max(0,z0-32)];i<rowbase[min(50,z0+33)];i++){
-#endif
         Block b=blocks[i];
-#ifdef FULL_GRID
         int dx=b.x-x0,dz=b.z-z0;
         if(dx*dx+dz*dz>32*32)continue;
 #endif
@@ -92,10 +91,12 @@ static void build(Camera c){
                         hidden(block[2+(v<0)],(v<0?-v:v)-128,u-128)))continue;
 #endif
         int mask=0;
-        if(v>128)mask|=1;
-        if(u<-128)mask|=2;
-        if(v<-128)mask|=4;
-        if(u>128)mask|=8;
+        /* A ray grazing the exact cell boundary can still produce one
+         * column after the MD's signed fixed-point rounding. */
+        if(v>=128)mask|=1;
+        if(u<=-128)mask|=2;
+        if(v<=-128)mask|=4;
+        if(u>=128)mask|=8;
         if(dep<288)mask=15;
         mask&=b.sides;
         if(!mask)continue;

@@ -53,9 +53,52 @@ static inline void slope(int xa,int xb,int ya,int yb,int sign,int color){
     int x=xa*65536-first*delta;
     for(int i=first;i<=last;i++,x-=delta)span(x>>16,xb,ya+i*sign,color);
 }
+static inline void band(int x,int xx,int y,int end,int color){
+#if defined(SLOW_BAND) || defined(BYTE_SPANS)
+    for(;y<=end;y++)span(x,xx,y,color);
+#else
+    int l=max(0,min(x,xx)),r=min(W-1,max(x,xx))+1;
+    if(l>=r || y>end)return;
+    volatile u8 *dst=VIEW+(127-end)*PITCH;
+    u32 ink=(u32)color*0x01010101u;
+    int rows=end-y+1;
+    /* Handle the unaligned ends once for the whole rectangle. */
+    if(l&1){
+        for(int i=0;i<rows;i++)dst[l+i*PITCH]=color;
+        l++;
+    }
+    if(l>=r)return;
+    if(r&1){
+        --r;
+        for(int i=0;i<rows;i++)dst[r+i*PITCH]=color;
+    }
+    if(l>=r)return;
+    if(l&2){
+        for(int i=0;i<rows;i++)*(volatile u16 *)(dst+l+i*PITCH)=(u16)ink;
+        l+=2;
+    }
+    if(l>=r)return;
+    if(r&2){
+        r-=2;
+        for(int i=0;i<rows;i++)*(volatile u16 *)(dst+r+i*PITCH)=(u16)ink;
+    }
+    if(l>=r)return;
+    int blocks=(r-l)>>2;
+    for(int i=0;i<rows;i++){
+        volatile u32 *d=(volatile u32 *)(dst+l+i*PITCH);
+        int n=blocks;
+        while(n>=8){
+            d[0]=ink;d[1]=ink;d[2]=ink;d[3]=ink;
+            d[4]=ink;d[5]=ink;d[6]=ink;d[7]=ink;
+            d+=8;n-=8;
+        }
+        while(n--)*d++=ink;
+    }
+#endif
+}
 static void quad(int x,int xx,int l,int h,int ll,int hh,int color){
     int y=max(max(l,ll),0),end=min(min(h,hh),127);
-    for(;y<=end;y++)span(x,xx,y,color);
+    band(x,xx,y,end,color);
     slope(x,xx,h,hh,1,color);
     slope(x,xx,l,ll,-1,color);
 }
@@ -84,6 +127,14 @@ static inline void stripe(Point a,int far,int *lo,int *hi){
 static inline void seam(Point a,int far){
     if((unsigned)a.x>=W)return;
     int low=max(0,a.lo),high=min(127,a.hi);
+#ifndef READ_EDGES
+    /* Both vertical edges are covered by the fresh opaque quad. The near
+     * stripe never protects ink, so no frame-buffer read is necessary. */
+    if(!far){
+        for(int y=low;y<=high;y++)VIEW[(127-y)*PITCH+a.x]=1;
+        return;
+    }
+#endif
     for(int y=low;y<=high;y++){
         volatile u8 *p=VIEW+(127-y)*PITCH+a.x;
         u8 c=*p;
@@ -136,7 +187,14 @@ edges:
 static inline void clear_view(void){
     for(int y=0;y<H;y++){
         volatile u32 *d=(volatile u32 *)(VIEW+y*PITCH);
+#ifdef SLOW_CLEAR
         for(int x=0;x<W/4;x++)d[x]=0;
+#else
+        for(int x=0;x<W/4;x+=12){
+            d[0]=0;d[1]=0;d[2]=0;d[3]=0;d[4]=0;d[5]=0;
+            d[6]=0;d[7]=0;d[8]=0;d[9]=0;d[10]=0;d[11]=0;d+=12;
+        }
+#endif
     }
 }
 static void exact(Camera cam){

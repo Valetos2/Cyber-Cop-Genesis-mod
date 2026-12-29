@@ -27,6 +27,7 @@ public static class Viewer {
  [DllImport(core,CallingConvention=cc)] static extern void retro_get_system_info(out Info i);
  [DllImport(core,CallingConvention=cc)] static extern byte retro_load_game(ref Game g);
  [DllImport(core,CallingConvention=cc)] static extern void retro_run();
+ [DllImport(core,CallingConvention=cc)] static extern void retro_reset();
  [DllImport(core,CallingConvention=cc)] static extern int retro_serialize_size();
  [DllImport(core,CallingConvention=cc)] static extern byte retro_serialize(IntPtr d,int n);
  [DllImport(core,CallingConvention=cc)] static extern uint retro_get_region();
@@ -98,15 +99,22 @@ public static class Viewer {
    Console.WriteLine("state size "+n);
    byte[] raw=new byte[131072], view=new byte[192*128];var comm=new int[8];
    using(var trace=new StreamWriter("trace.csv"))
+   using(var display=dump?new FileStream("display.rgb565",FileMode.Create):null)
    using(var strip=dump?new FileStream("depth.bin",FileMode.Create):null)
    using(var stream=dump?new FileStream("views.bin",FileMode.Create):null){
     trace.WriteLine("vblank,mode,bank,frame,tick,pad,state,ready,status,x,angle,shown,step,camera_x,camera_z,yaw,packets,flags,when,rendered,draw,work,phase,extra,extra2,extra3,marker");
     var label=new int[16];
+    var resets=new HashSet<string>((Environment.GetEnvironmentVariable("G03_RESET")??"").Split(','));
     for(current=1;current<=frames;current++){
+      if(resets.Contains(current.ToString()))retro_reset();
       keymask=input[current];retro_run();
       bool snap=snaps.Contains(current.ToString());
       if(snap)Save(current);
       if(current<begin)continue;
+      if(dump){
+        if(frame==null || width!=320 || height<176)throw new Exception("Expected a 320 pixel 32X output");
+        for(int y=48;y<176;y++)display.Write(frame,y*pitch+2*64,384);
+      }
       int mode=-1,bank=-1;
       if(retro_serialize(block,n)==0)throw new Exception("Serialize failed");
       int pos=12;

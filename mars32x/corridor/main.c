@@ -20,6 +20,7 @@ typedef signed int s32;
 static void bank_init(void){
     volatile u32 *p=(volatile u32 *)SCREEN;
     for(int y=0;y<224;y++)FB[y]=256+y*160;
+    for(int y=224;y<256;y++)FB[y]=0;
     for(int x=0;x<224*80;x++)p[x]=0x10101010;
 }
 static void swap(void){
@@ -36,6 +37,7 @@ void main_s(void){
     REG16(0x20004016)=0;
     *(volatile u8 *)0x20004001=8;
     __asm__ volatile ("ldc %0,sr"::"r"(0xb0):"memory");
+    if(DUAL && INTERACTIVE)stats_reset();
     COMM[5]=0x52;
     if(DUAL)consume();
     for(;;)__asm__ volatile("nop");
@@ -44,6 +46,10 @@ void main_m(void){
     while(COMM[5]!=0x52){}
     VDP=0;
     CRAM[16]=0x8421;
+    if(INTERACTIVE){
+        for(int i=0;i<COUNT(colors);i++)CRAM[BG+i]=colors[i];
+        if(!DUAL)stats_reset();
+    }
     for(int i=0;i<16;i++)CRAM[i]=palette[i];
     bank_init();
     swap();

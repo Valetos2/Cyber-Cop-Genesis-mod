@@ -33,7 +33,14 @@ static int prepare(Camera cam,Extra *extra){
         int x=door&0x7f00,z=(door&255)<<8;
         int dz=(door>>15)*256,dx=256-dz;
         x+=dz/2;z+=dx/2;
-        if(((x+dx/2-c.x)*c.s+(z+dz/2-c.z)*c.c)<=0)continue;
+        /* A close doorway can have two clamped corners at z=100 even
+         * when the centre lies behind us. The MD still emits this sheet
+         * for a cell in the current near octant. */
+        if(((x+dx/2-c.x)*c.s+(z+dz/2-c.z)*c.c)<=0){
+            int du=(x>>8)-(c.x>>8)+16,dv=(z>>8)-(c.z>>8)+16;
+            int octant=1<<(((c.heading+64)&1023)>>7);
+            if((unsigned)du>=33 || (unsigned)dv>=33 || !(near_mask[dv*33+du]&octant))continue;
+        }
         Point a=project(c,x,z),b=project(c,x+dx,z+dz);
         if(b.z>=8192 || max(a.x,b.x)<0 || min(a.x,b.x)>=W)continue;
         extra[n++]=(Extra){{a,b,2},b.z,door};
@@ -58,7 +65,9 @@ static int prepare(Camera cam,Extra *extra){
         int y=v->ground?69-quot(231*256,depth)+height/2:69+quot((v->y-231)*256,depth);
         if(y-height/2>=H || y+height-height/2<0)continue;
         int seen=0;
-        for(int k=max(0,x-width/2);k<min(W,x-width/2+width);k++)
+        /* E9B0 uses DBRA with the width itself. Retain the extra sample
+         * within the depth strip, without an out-of-bounds read at W. */
+        for(int k=max(0,x-width/2);k<min(W,x-width/2+width+1);k++)
             if(min(126,depth>>6)<cover[k]){seen=1;break;}
         if(!seen)continue;
         extra[n++]=(Extra){{{x,y,width,height},{0,0,0,0},3+i},depth,0};
