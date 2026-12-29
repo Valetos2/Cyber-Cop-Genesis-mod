@@ -25,6 +25,16 @@ def compile_sh(out,defs):
     blob=(out/'sh.bin').read_bytes()
     return blob+bytes((-len(blob))%4)
 
+def state_table(header,count):
+    """Emit the seven G positions followed by optional checked load records."""
+    import re
+    data=header.read_text(encoding="ascii").split("static const Prop props[] = {",1)[1].split("};",1)[0]
+    rows=[tuple(map(int,m.split(","))) for m in re.findall(r"\{([0-9,]+)\}",data)]
+    if not (len(rows)==7 and len(rows)<=count<=127 and all(len(r)==8 for r in rows)):
+        raise ValueError("state benchmark expects the G prop table and 7..127 records")
+    pos=[r[:3] for r in rows]+[(9000+17*i,33+i,9800+i) for i in range(len(rows),count)]
+    return "".join(f"    .word {x},{y},{z},{i}\n" for i,(x,y,z) in enumerate(pos))
+
 def compile_md(out,defs):
     pre=os.environ.get('M68K_PREFIX','m68k-elf-')
     def asm(code):
@@ -33,10 +43,17 @@ def compile_md(out,defs):
         return (out/'md.bin').read_bytes()
     prefix='.equ SEND_G_CAMERA,1\n' if 'MD_LINK=1' in defs else ''
     if 'SYNC_PAD=1' in defs:prefix+='.equ STAMP_PAD,1\n'
-    return asm(source.runtime.gate(0x900)),asm(prefix+(HERE/'pad.s').read_text(encoding='ascii'))
+    pad=(HERE/'pad.s').read_text(encoding='ascii')
+    records=next((int(d.split('=')[1]) for d in defs if d.startswith('MD_RECORDS=')),0)
+    if records:
+        prefix=f".equ STATE_COUNT,{records}\n"
+        pad=pad.split("    .ifdef SEND_G_CAMERA",1)[0]+(HERE/'state.s').read_text(encoding='ascii')
+        pad+='\n'+state_table(out/'scene.h',records)
+    return asm(source.runtime.gate(0x900)),asm(prefix+pad)
 
 def generate(base,dst,defs):
-    assert __debug__ and sha256(base).hexdigest()==BASE
+    if not __debug__ or sha256(base).hexdigest()!=BASE:
+        raise ValueError("run with assertions enabled and a verified local 32X 02 base")
     if 'ROUTE=7' in defs:
         defs=list(defs)
         for option in ('SYNC_PAD','LOW_LAG'):

@@ -28,6 +28,9 @@
 #ifndef DETAIL
 #define DETAIL 0
 #endif
+#if MD_RECORDS
+#include "state.h"
+#endif
 #include "parts.h"
 #include "controls.h"
 #define INTERACTIVE (ROUTE==7)
@@ -116,13 +119,20 @@ static inline void run(void){
         while(COMM[1]==begin){}
         begin=COMM[1];
     }
+#if MD_RECORDS
+    COMM[3]=0x4000;
+#endif
     for(;;){
         int x=7398,z=10006,angle=246;
         if(MD_LINK){
+#if MD_RECORDS
+            read_state(n,&x,&z,&angle,BURST && n+1==FRAMES*BURST);
+#else
             u16 request;
             while(!((request=COMM[3])&0x8000)){}
             x=COMM[6];z=COMM[7];angle=request&1022;
             if(!BURST || n+1!=FRAMES*BURST)COMM[3]=0;
+#endif
         }else if(INTERACTIVE){
 #if LOW_LAG
             /* During manual play, sample after the last presentation.

@@ -9,14 +9,18 @@ def main():
     p=ArgumentParser(description=__doc__)
     for key in ("base","scene","references","exe","out"):p.add_argument(key,type=Path)
     p.add_argument("route",choices=["walk","turn","axis","reverse","cross","probe","tour","button"])
-    p.add_argument("layout",choices=["single","pipeline","split","link"])
+    p.add_argument("layout",choices=["single","pipeline","split","link","state"])
+    p.add_argument("--records",type=int,help="state only, 7 G actors plus optional stress records (7 to 127 total)")
     p.add_argument("--region",choices=["US","Europe"],default="US")
     p.add_argument("--drc",choices=["enabled","disabled"],default="disabled")
     p.add_argument("--burst",type=int,default=0,help="passes in hidden bank, zero to display every pose")
     a=p.parse_args()
     if not __debug__:p.error("checks require Python without -O")
     if a.burst<0 or a.burst>16:p.error("choose 0 to 16 passes")
-    if a.layout=="link" and a.route!="walk":p.error("link uses walk")
+    if a.layout in ("link","state") and a.route!="walk":p.error("link and state use walk")
+    if a.layout=="state" and a.records is None:a.records=7
+    if a.records is not None and (a.layout!="state" or not 7<=a.records<=127):
+        p.error("use 7 to 127 records only in state mode")
     interactive=a.route in ("tour","button")
     if interactive and (a.burst or a.layout=="split"):p.error("use the single or pipeline interactive build")
     names=["fixed","walk","turn","axis","reverse","cross","probe"]
@@ -24,7 +28,8 @@ def main():
     defs=["ROUTE="+str(route),"DUAL="+str(int(a.layout!="single"))]
     if not interactive:defs+=["LIGHTS=1","DETAIL=1"]
     if a.layout=="split":defs+=["SPLIT=1"]
-    if a.layout=="link":defs+=["MD_LINK=1"]
+    if a.layout in ("link","state"):defs+=["MD_LINK=1"]
+    if a.layout=="state":defs+=["MD_RECORDS="+str(a.records)]
     if a.burst:defs+=["BURST="+str(a.burst)]
     out=a.out.resolve()
     out.mkdir(parents=True,exist_ok=False)
@@ -36,6 +41,7 @@ def main():
     shots={"tour":1152,"turn":512,"cross":512,"probe":1536}.get(series,449)
     ref=a.references/(series+".ref")
     total=shots*max(1,a.burst)+max(200,shots//5)
+    if a.layout=="state":total+=shots*max(1,a.burst)*(a.records//32)
     begin=total-1 if a.burst else 6
     buttons="85:92:10" if a.route=="button" else ""
     prog=[str(a.exe.resolve()),cart.name,str(total),"",buttons,a.region,str(begin),
@@ -58,6 +64,8 @@ def main():
         if series=="probe":assert result["changed"]==[(1375,2)]
         else:assert result["matching"]==shots
     result.update(layout=a.layout,region=a.region,drc=a.drc,defs=defs,rom=sha256(cart.read_bytes()).hexdigest())
+    if a.layout=="state":
+        result.update(actor_records=7,stress_records=a.records-7,payload_bytes=(a.records+1)*8)
     (out/"stats.json").write_text(json.dumps(result,indent=2))
     print(result)
 if __name__=="__main__":main()

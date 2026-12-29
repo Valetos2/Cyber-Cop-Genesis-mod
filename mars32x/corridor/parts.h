@@ -51,7 +51,11 @@ static int prepare(Camera cam,Extra *extra){
         extra[n++]=(Extra){{a,b,2},b.z,door};
     }
     for(int i=0;i<COUNT(props);i++){
+#if MD_RECORDS
+        const Prop *v=&actors[i];
+#else
         const Prop *v=&props[i];
+#endif
         if(!v->ground){
             int dx=(v->x>>8)-(c.x>>8)+16,dz=(v->z>>8)-(c.z>>8)+16;
             int octant=1<<(((c.heading+64)&1023)>>7);
