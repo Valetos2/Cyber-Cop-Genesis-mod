@@ -204,6 +204,17 @@ hit:
 edges:
     btst #0,0xffff0f01
     bne.w original
+    | For an ordinary eye height and horizon the short segment covers
+    | the full viewport vertically. Neither contour can enter the view.
+    cmpi.w #-32,0xffff0f1a
+    blt.s inspect
+    cmpi.w #32,0xffff0f1a
+    bgt.s inspect
+    cmpi.w #160,0xffff0f38
+    blt.s inspect
+    cmpi.w #352,0xffff0f38
+    ble.w original
+inspect:
     movem.l d0-d7/a0-a4,-(sp)
     lea 0xffff5728,a0
     movea.l 0xffff5724,a4

@@ -30,7 +30,7 @@ def tables(md,out):
 def run(*a,**kw):
     return subprocess.run(list(map(str,a)),check=True,**kw)
 
-def compile_sh(out,edition05=False):
+def compile_sh(out,edition05=False,pwm=False):
     pre=os.environ.get('SH2_PREFIX','sh-elf-')
     asm=pair.runtime.SH2
     for marker in ('.text','wait_release:\n    mov.w @(4,r11),r0',
@@ -44,6 +44,35 @@ def compile_sh(out,edition05=False):
     asm=asm.replace('release:\n    mov.l control,r1','    bra release\n    nop\nsprite_job:'+sprite+'\nrelease:\n    mov.l control,r1')
     asm=asm.replace('begin_job:',job+'\nbegin_job:').replace('mov.w @r1+,r2',
         'mov.w @r1+,r2\n    mov r2,r0\n    cmp/pz r0\n    bf paint_job')
+    if pwm:
+        # Leave $5100..$DFFF free for the owner's private effects bank.
+        for before,after in [('26008000','2600e000'),('06009000','0600f000'),
+            ('06009b00','0600fb00'),('06009c00','0600fc00'),('06009a00','0600fa00'),
+            ('06009ac0','0600fac0')]:
+            require(asm.count(before)==1,'Unknown queue layout')
+            asm=asm.replace(before,after)
+        require(asm.count('next_tick:')==1,'Slave loop changed')
+        asm=asm.replace('next_tick:',"""next_tick:
+    mov.l r5,@-r15
+    mov.l r6,@-r15
+    mov.l r7,@-r15
+    mov.l sndptr,r0
+    jsr @r0
+    nop
+    mov.l @r15+,r7
+    mov.l @r15+,r6
+    mov.l @r15+,r5
+    tst r0,r0
+    bf meter_poll
+sound_idle:
+    mov.w @(10,r11),r0
+    cmp/eq r0,r14
+    bt sound_idle
+    bra meter_poll
+    nop
+    .balign 4
+sndptr: .long _sound_step
+meter_poll:""")
     run(pre+'as','--isa=sh2','--big','-o',out/'startup.o','-',input=asm.encode())
     gcc=pre+'gcc'
     opts='-m2 -mb -ffreestanding -fno-builtin -fno-common -fno-stack-protector -fomit-frame-pointer -fno-unwind-tables -fwrapv -O3 -Wall -Wextra -Werror'.split()
@@ -51,7 +80,12 @@ def compile_sh(out,edition05=False):
     run(gcc,*opts,'-I',out,'-c',HERE/'paint.c','-o',out/'paint.o')
     lib=run(gcc,'-m2','-mb','-print-libgcc-file-name',stdout=subprocess.PIPE,text=True).stdout.strip()
     elf=out/'game.elf'
-    run(pre+'ld','-T',HERE/'game.ld','-Map',out/'map.txt','-o',elf,out/'startup.o',out/'paint.o',lib)
+    objs=[out/'startup.o',out/'paint.o']
+    if pwm:
+        # V-INT owns r1/r3/r8 even inside sound_step.
+        run(gcc,*opts,'-ffixed-r1','-ffixed-r3','-ffixed-r8','-c',HERE/'pwm.c','-o',out/'pwm.o')
+        objs.append(out/'pwm.o')
+    run(pre+'ld','-T',HERE/'game.ld','-Map',out/'map.txt','-o',elf,*objs,lib)
     run(pre+'objcopy','-O','binary',elf,out/'sh.bin')
     blob=(out/'sh.bin').read_bytes()
     return blob+bytes((-len(blob))%4)
@@ -70,11 +104,11 @@ def paired(md,old,port):
             'Relocated code changed')
     return rom
 
-def build(md,old,port,out,edition05=False):
+def build(md,old,port,out,edition05=False,pwm=False):
     rom=paired(md,old,port)
     out.mkdir(exist_ok=True,parents=True)
     tables(md,out)
-    sh=compile_sh(out,edition05)
+    sh=compile_sh(out,edition05,pwm)
     os.environ.setdefault('M68K_PREFIX','m68k-elf-')
     source='\n'.join((HERE/f).read_text(encoding='ascii') for f in ('bridge.s','project.s'))
     if edition05:source='.equ game05,1\n'+source
@@ -97,7 +131,8 @@ def build(md,old,port,out,edition05=False):
     require(len(rom)==0x400000 and rom[0x1b0:0x1bc]==md[0x1b0:0x1bc] and
             rom[0x200000:0x220000]==md[0x200000:0x220000],'SRAM or ROM size')
     pack_into('>H',rom,398,pair.checksum(rom))
-    print('MD',len(bridge),'SH',len(sh),rom[398:400].hex().upper(),digest(rom))
+    if not edition05:
+        print('MD',len(bridge),'SH',len(sh),rom[398:400].hex().upper(),digest(rom))
     return bytes(rom)
 
 if __name__=='__main__':

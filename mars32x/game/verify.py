@@ -19,9 +19,9 @@ def compile_probe(out):
 
 def batch_rom(rom):
     code=pair.assemble(LAB)
-    addr=0x3fba00
+    addr=0x3efb00
     r=bytearray(rom)
-    assert r[addr:addr+len(code)]==bytes.fromhex('511f')*(len(code)//2)
+    assert r[addr:addr+len(code)]==bytes.fromhex('511e')*(len(code)//2)
     r[0x2106:0x210c]=pair.jmp(addr)
     r[addr:addr+len(code)]=code
     r[0x213c:0x213e]=bytes.fromhex('4e75')

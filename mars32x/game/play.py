@@ -7,7 +7,7 @@ import csv, subprocess, struct, json, argparse
 
 def fixture(rom,floor=5,x=7384,z=9988,yaw=246,radius=32,pitch=-1,enemy=None):
     r=bytearray(rom)
-    addr=0x3fba00
+    addr=0x3efb00
     init=f"""
     cmpi.w #{floor},0xffff2606
     beq.w resume
@@ -43,7 +43,7 @@ no_actor:
 """
     code=pair.assemble(init)
     assert r[0x2106:0x2110].hex()=='4eba1a3e4a39ffff270a'
-    assert r[addr:addr+len(code)]==bytes.fromhex('511f')*(len(code)//2)
+    assert r[addr:addr+len(code)]==bytes.fromhex('511e')*(len(code)//2)
     r[0x2106:0x210c]=pair.jmp(addr)
     r[addr:addr+len(code)]=code
     struct.pack_into('>H',r,398,pair.checksum(r))

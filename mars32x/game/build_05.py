@@ -3,6 +3,7 @@ import argparse
 from pathlib import Path
 from struct import pack_into
 from build_game import HERE, MD04, build, digest, pair, require
+from effects05 import BANK_SHA, with_sound
 
 GEN='Cyber-Cop_v39_test05.bin'
 MARS='Cyber-Cop_39t05_32X_05.32x'
@@ -23,10 +24,11 @@ def common(rom,mars=False):
     pack_into('>H',a,398,pair.checksum(a))
     return bytes(a)
 
-def make(md,old,port,out):
+def make(md,old,port,bank,out):
     require(digest(md)==MD04,'Expected MD 39t04')
-    target=build(md,old,port,out,True)
-    result={GEN:common(md),MARS:common(target,True)}
+    require(digest(bank)==BANK_SHA,'Build the private FX bank with effects05.py')
+    target=build(md,old,port,out,True,True)
+    result={GEN:common(md),MARS:with_sound(common(target,True),bank)}
     for name,data in result.items():
         require(len(data)==len(md) and data[0x200000:0x220000]==md[0x200000:0x220000],'SRAM')
         print(name,data[398:400].hex().upper(),digest(data))
@@ -34,8 +36,8 @@ def make(md,old,port,out):
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
-    for k in ('md04','md03','port02','out'):p.add_argument(k,type=Path)
+    for k in ('md04','md03','port02','bank','out'):p.add_argument(k,type=Path)
     a=p.parse_args()
     require(not any((a.out/name).exists() for name in (GEN,MARS)),'Use a new output directory')
-    for name,data in make(a.md04.read_bytes(),a.md03.read_bytes(),a.port02.read_bytes(),a.out.resolve()).items():
+    for name,data in make(a.md04.read_bytes(),a.md03.read_bytes(),a.port02.read_bytes(),a.bank.read_bytes(),a.out.resolve()).items():
         with (a.out/name).open('xb') as f:f.write(data)
