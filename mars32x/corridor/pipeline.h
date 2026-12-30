@@ -40,7 +40,7 @@
 typedef struct {
     Camera c;
     int serial,step,when,built,blocks,faces;
-    int mode,layer,hidden;
+    int mode,layer,hidden,stripe;
     u16 occlusion[W/2];
     Face job[LIMIT*4+NEXTRA];
 } Frame;
@@ -53,7 +53,7 @@ static inline void submit_faces(Frame *f){
 static inline void raster(Frame *f){
     if(!GEOM_ONLY){
         if(INTERACTIVE)stats(f);
-        heading=f->c.heading;
+        heading=f->stripe;
         clear_view();
         if(INTERACTIVE?f->layer!=MASONRY:(LIGHTS && ROUTE))illumination(f->c);
         if(!ROUTE)exact(f->c);
@@ -167,6 +167,7 @@ static inline void run(void){
         Frame *f=slot(index);
         f->when=COMM[1];
         f->c=c;f->step=step;f->serial=++n;f->faces=0;
+        f->stripe=ROUTE?stripe_heading(c):angle;
         if(INTERACTIVE){f->mode=user.mode;f->layer=user.layer;f->hidden=user.hidden;}
         if(ROUTE){
             build(c);

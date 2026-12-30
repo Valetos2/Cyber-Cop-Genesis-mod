@@ -48,7 +48,7 @@ def audit(cart,data,folder):
                depth_bad=depth_bad,display_bad=display_bad)
     print(stats)
     (folder/"manual.json").write_text(json.dumps(stats,indent=2))
-    assert views and not (dropped or depth_bad or display_bad)
+    assert views and not (repeats or dropped or errors or depth_bad or display_bad)
     return stats
 
 if __name__=="__main__":

@@ -47,6 +47,7 @@ def compile_md(out,defs):
     records=next((int(d.split('=')[1]) for d in defs if d.startswith('MD_RECORDS=')),0)
     if records:
         prefix=f".equ STATE_COUNT,{records}\n"
+        if 'MD_MOTION=1' in defs:prefix+=".equ MOVE_ACTOR,1\n"
         pad=pad.split("    .ifdef SEND_G_CAMERA",1)[0]+(HERE/'state.s').read_text(encoding='ascii')
         pad+='\n'+state_table(out/'scene.h',records)
     return asm(source.runtime.gate(0x900)),asm(prefix+pad)

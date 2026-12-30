@@ -11,6 +11,7 @@ def main():
     p.add_argument("route",choices=["walk","turn","axis","reverse","cross","probe","tour","button"])
     p.add_argument("layout",choices=["single","pipeline","split","link","state"])
     p.add_argument("--records",type=int,help="state only, 7 G actors plus optional stress records (7 to 127 total)")
+    p.add_argument("--motion",action="store_true",help="state only, drive one moving slime from the 68000")
     p.add_argument("--region",choices=["US","Europe"],default="US")
     p.add_argument("--drc",choices=["enabled","disabled"],default="disabled")
     p.add_argument("--burst",type=int,default=0,help="passes in hidden bank, zero to display every pose")
@@ -18,6 +19,7 @@ def main():
     if not __debug__:p.error("checks require Python without -O")
     if a.burst<0 or a.burst>16:p.error("choose 0 to 16 passes")
     if a.layout in ("link","state") and a.route!="walk":p.error("link and state use walk")
+    if a.motion and a.layout!="state":p.error("motion requires state")
     if a.layout=="state" and a.records is None:a.records=7
     if a.records is not None and (a.layout!="state" or not 7<=a.records<=127):
         p.error("use 7 to 127 records only in state mode")
@@ -30,6 +32,7 @@ def main():
     if a.layout=="split":defs+=["SPLIT=1"]
     if a.layout in ("link","state"):defs+=["MD_LINK=1"]
     if a.layout=="state":defs+=["MD_RECORDS="+str(a.records)]
+    if a.motion:defs+=["MD_MOTION=1"]
     if a.burst:defs+=["BURST="+str(a.burst)]
     out=a.out.resolve()
     out.mkdir(parents=True,exist_ok=False)
@@ -38,11 +41,13 @@ def main():
     build.generate(a.base.read_bytes(),cart,defs)
     hz=50 if a.region=="Europe" else 60
     series=a.route if a.route!="button" else "walk"
+    if a.motion:series="motion"
     shots={"tour":1152,"turn":512,"cross":512,"probe":1536}.get(series,449)
     ref=a.references/(series+".ref")
     total=shots*max(1,a.burst)+max(200,shots//5)
     if a.layout=="state":total+=shots*max(1,a.burst)*(a.records//32)
-    begin=total-1 if a.burst else 6
+    # The first completed frame can be visible on tick 5 in PAL.
+    begin=total-1 if a.burst else (4 if hz==50 else 6)
     buttons="85:92:10" if a.route=="button" else ""
     prog=[str(a.exe.resolve()),cart.name,str(total),"",buttons,a.region,str(begin),
           "no" if a.burst else "dump",a.drc]
@@ -61,8 +66,7 @@ def main():
     else:
         result=check_video.check(out/"trace.csv",out/"views.bin",ref,hz,False,True)
         assert not result["saturated"] and result["depth_errors"]==0
-        if series=="probe":assert result["changed"]==[(1375,2)]
-        else:assert result["matching"]==shots
+        assert result["matching"]==shots and not result["changed"]
     result.update(layout=a.layout,region=a.region,drc=a.drc,defs=defs,rom=sha256(cart.read_bytes()).hexdigest())
     if a.layout=="state":
         result.update(actor_records=7,stress_records=a.records-7,payload_bytes=(a.records+1)*8)

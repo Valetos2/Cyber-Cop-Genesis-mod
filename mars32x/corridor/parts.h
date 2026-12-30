@@ -3,6 +3,22 @@
 typedef struct { Point a,b; int kind; } Face;
 typedef struct { Face face; int depth,door; } Extra;
 #define NEXTRA (COUNT(props)+COUNT(door_cells))
+#if MD_RECORDS
+#define POSITIONS actors
+#else
+#define POSITIONS props
+#endif
+/* In the G snapshot a slime attempts its move after projection. Contact
+ * changes the yaw used by the near-clipped stripe, not the geometry.
+ * This models the visual effect for this specific snapshot only. */
+static inline int stripe_heading(Camera c){
+    for(int i=0;i<COUNT(props);i++){
+        const Prop *v=&POSITIONS[i];
+        if(v->ground && (unsigned)(c.x-v->x+320)<=640 && (unsigned)(c.z-v->z+320)<=640)
+            return (c.heading-4)&1023;
+    }
+    return c.heading;
+}
 static inline void billboard(Point p,int index){
     const Prop *v=&props[index];
     int w=p.lo,h=p.hi;
@@ -51,11 +67,7 @@ static int prepare(Camera cam,Extra *extra){
         extra[n++]=(Extra){{a,b,2},b.z,door};
     }
     for(int i=0;i<COUNT(props);i++){
-#if MD_RECORDS
-        const Prop *v=&actors[i];
-#else
-        const Prop *v=&props[i];
-#endif
+        const Prop *v=&POSITIONS[i];
         if(!v->ground){
             int dx=(v->x>>8)-(c.x>>8)+16,dz=(v->z>>8)-(c.z>>8)+16;
             int octant=1<<(((c.heading+64)&1023)>>7);

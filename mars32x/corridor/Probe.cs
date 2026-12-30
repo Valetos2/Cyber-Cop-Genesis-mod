@@ -76,7 +76,25 @@ public static class Viewer {
       im.Save("f"+idx+".png",ImageFormat.Png);
    }
  }
- public static void Run(string cart,string settings,string buttons,string photos,int frames,int begin,bool dump){
+ // Long run: compare every active bank and delayed RGB output in memory
+ // instead of writing several gigabytes of duplicate video.
+ static void Compare(byte[] expected,int at,int previous,byte[] view,byte[] raw){
+   if(frame==null || width!=320 || height<176 || at>=1152)throw new Exception("Invalid video or tour step");
+   const int count=192*128;
+   int offset=32+at*(count+192);
+   for(int i=0;i<count;i++)if(view[i]!=expected[offset+i])throw new Exception("Pixel mismatch at "+current+" / "+i);
+   for(int i=0;i<192;i++)if(raw[0x12000+(i^1)]!=expected[offset+count+i])throw new Exception("Depth mismatch at "+current+" / "+i);
+   if(previous<0)return;
+   int j=32+previous*(count+192);
+   for(int y=48;y<176;y++){
+     int p=y*pitch+128;
+     for(int x=0;x<192;x++){
+       int c=expected[j++]*2;
+       if(frame[p++]!=expected[c] || frame[p++]!=expected[c+1])throw new Exception("RGB mismatch at "+current+" / "+x+","+y);
+     }
+   }
+ }
+ public static void Run(string cart,string settings,string buttons,string photos,int frames,int begin,bool dump,bool watch){
    if(IntPtr.Size!=4)throw new Exception("32bit only");
    foreach(string s in settings.Split(',')){if(s.Contains("=")){string[] parts=s.Split('=');Set("picodrive_"+parts[0],parts[1]);}}
    var input=new int[frames+1];
@@ -98,6 +116,9 @@ public static class Viewer {
    int n=retro_serialize_size();IntPtr block=Marshal.AllocHGlobal(n);
    Console.WriteLine("state size "+n);
    byte[] raw=new byte[131072], view=new byte[192*128];var comm=new int[8];
+   var expected=watch?File.ReadAllBytes("tour.expected"):null;
+   if(watch && expected.Length!=32+1152*(192*128+192))throw new Exception("Bad tour reference");
+   int previous=-1,verified=0;
    using(var trace=new StreamWriter("trace.csv"))
    using(var display=dump?new FileStream("display.rgb565",FileMode.Create):null)
    using(var strip=dump?new FileStream("depth.bin",FileMode.Create):null)
@@ -130,7 +151,7 @@ public static class Viewer {
         }
         if(kind==37&&bank>=0&&len==262144){
           for(int k=0;k<16;k++)label[k]=Marshal.ReadInt16(block,pos+bank*131072+480+k*2)&65535;
-          if(!snap&&!dump){pos+=len;continue;}
+          if(!snap&&!dump&&!watch){pos+=len;continue;}
           Marshal.Copy(IntPtr.Add(block,pos+bank*131072),raw,0,131072);
           for(int y=0;y<128;y++){
            int addr=2*BitConverter.ToUInt16(raw,2*(y+48))+64;
@@ -139,6 +160,10 @@ public static class Viewer {
           if(dump){
             stream.Write(view,0,view.Length);
             for(int x=0;x<192;x++)strip.WriteByte(raw[0x12000+(x^1)]);
+          }
+          if(watch && label[15]==0x4303){
+            Compare(expected,label[1],previous,view,raw);
+            previous=label[1];verified++;
           }
           if(snap)File.WriteAllBytes("f"+current+".idx",view);
         }
@@ -151,13 +176,14 @@ public static class Viewer {
       trace.WriteLine(current+","+mode+","+bank+","+String.Join(",",comm)+","+String.Join(",",label));
     }
    }
+   if(watch)Console.WriteLine("verified banks "+verified+" rgb "+(verified-1));
    Marshal.FreeHGlobal(block);
    retro_unload_game();retro_deinit();
    Marshal.FreeHGlobal(game.data);Marshal.FreeHGlobal(game.path);
  }
  public static void Main(string[] args){
-  if(args.Length<3)throw new ArgumentException("cart.32x frames snapshots [input] [region] [first] [dump] [drc]");
+  if(args.Length<3)throw new ArgumentException("cart.32x frames snapshots [input] [region] [first] [dump|watch|no] [drc]");
   string settings="region="+(args.Length>4?args[4]:"US")+",drc="+(args.Length>7?args[7]:"disabled")+",renderer=accurate,frameskip=disabled";
-  Run(args[0],settings,args.Length>3?args[3]:"",args[2],Int32.Parse(args[1]),args.Length>5?Int32.Parse(args[5]):1,args.Length>6&&args[6]=="dump");
+  Run(args[0],settings,args.Length>3?args[3]:"",args[2],Int32.Parse(args[1]),args.Length>5?Int32.Parse(args[5]):1,args.Length>6&&args[6]=="dump",args.Length>6&&args[6]=="watch");
  }
 }

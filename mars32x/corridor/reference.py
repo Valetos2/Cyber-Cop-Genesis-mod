@@ -35,7 +35,7 @@ class Walls:
         return a,walls
 
 def route(kind):
-    if kind=='walk':
+    if kind in ('walk','motion'):
         for k in range(449):yield 7398+k*16,10006,246
     elif kind=='turn':
         for a in range(0,1024,2):yield 7398,10006,a
@@ -73,6 +73,15 @@ def run(cart,save,out,kind,full,lit=False):
         log.writerow('k x z yaw total visible wall_sha depth_sha'.split())
         for k,(x,z,ang) in enumerate(route(kind)):
             d=view(data,x,z,ang)
+            if kind=='motion':
+                # Shift the first slime in a fresh starting state. The MD
+                # renderer still advances it and evaluates contact normally.
+                pos=0x4aca
+                assert word(d,pos+2)==0x8114 and word(d,pos+12)==10021
+                d=bytearray(d)
+                offset=128-2*abs(k%128-64)
+                d[pos+12:pos+14]=pack(">H",10021+offset)
+                d=bytes(d)
             a,rows=renderer.test(d)
             v=planar(a[0x8934:0xb934])
             depth=a[0x40ce:0x418e]

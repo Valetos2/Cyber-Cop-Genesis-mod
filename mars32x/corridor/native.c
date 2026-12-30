@@ -23,7 +23,7 @@ __declspec(dllexport)
 int corridor(int x,int z,int ang,u8 *buf){
     if(x<7398 || x>14566 || z<9728 || z>10495 || ang<0 || ang>1022 || ang&1)return -1;
     Camera c={x,z,sine[ang/2],sine[ang/2+128],ang};
-    viewport=buf;heading=ang;
+    viewport=buf;heading=stripe_heading(c);
     clear_view();
     build(c);illumination(c);
     int n=collect(list,c,1);

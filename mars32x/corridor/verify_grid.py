@@ -16,7 +16,19 @@ def positions():
     for _ in range(3072):
         yield rng.choice(xs),rng.choice(zs),rng.randrange(512)*2
 
-def scan(cart,data,library,out):
+def contact():
+    # Boundaries, both sides of zero, and separate random positions near
+    # the active ground actor. The first 726 poses form a Cartesian grid.
+    offsets=(-322,-321,-320,-319,-1,0,1,319,320,321,322)
+    for dx in offsets:
+        for dz in offsets:
+            for yaw in (0,2,4,246,674,1022):
+                yield 10298+dx,10070+dz,yaw
+    rng=Random(320003)
+    for _ in range(3072):
+        yield 10298+rng.randint(-384,384),rng.randint(9728,10495),rng.randrange(512)*2
+
+def scan(cart,data,library,out,focus=False):
     from scene_data import planar
     host=ctypes.CDLL(str(library.resolve())).corridor
     host.argtypes=[ctypes.c_int]*3+[ctypes.c_void_p]
@@ -34,7 +46,7 @@ def scan(cart,data,library,out):
     with out.open("w",newline="") as file:
         w=csv.writer(file)
         w.writerow("view x z yaw actor_angle blocks pixels depth md_hash sh_hash yaw_control".split())
-        for x,z,yaw in positions():
+        for x,z,yaw in (contact() if focus else positions()):
             d=view(data,x,z,yaw)
             a=md.frame(d)
             count=host(x,z,yaw,buf)
@@ -44,6 +56,8 @@ def scan(cart,data,library,out):
             e=delta(original,image)
             depth=delta(a[0x40ce:0x418e],buf[24576:])
             angle=word(a,0x443a)
+            hit=max(abs(x-10298),abs(z-10070))<=320
+            assert angle==(yaw-4*hit)&1023,(x,z,yaw,angle)
             second=""
             if e and angle!=yaw:
                 second=delta(picture(control.frame(d)),image)
@@ -54,11 +68,13 @@ def scan(cart,data,library,out):
                 max_blocks=peak,resolved_only_in_control=resolved,sha=digest(out.read_bytes()))
     out.with_suffix(".json").write_text(json.dumps(record,indent=2))
     print(record)
+    assert n and not (bad or zbad),record
 
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     for key in ("md","save","library","out"):p.add_argument(key,type=Path)
+    p.add_argument("--contact",action="store_true",help="probe the G slime contact boundary")
     a=p.parse_args()
     cart=a.md.read_bytes();save=a.save.read_bytes()
     assert __debug__ and digest(cart)==MD and digest(save)==SAVE
-    scan(cart,save[9336:9336+65536],a.library,a.out)
+    scan(cart,save[9336:9336+65536],a.library,a.out,a.contact)
