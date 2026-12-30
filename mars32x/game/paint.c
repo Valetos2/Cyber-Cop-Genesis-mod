@@ -150,16 +150,27 @@ static int emit(volatile u16 *fb,int at){
         int end=128*i+last[i];
         for(int j=128*i+first[i];j<=end;j++){
             u32 v=tiles[j];
-            if(!v){n=0;continue;}
+            if(!v){if(n)fb[tag]=(u16)(-2*n);n=0;continue;}
             tiles[j]=0;
             if(at>MAX-8)return 0;
             u32 nz=v|(v>>1);
             nz=(nz|(nz>>2))&0x11111111u;
             if(nz==0x11111111u){
+                if(j+5<=end && tiles[j+1]==v && tiles[j+2]==v && tiles[j+3]==v &&
+                   tiles[j+4]==v && tiles[j+5]==v){
+                    if(n)fb[tag]=(u16)(-2*n);
+                    n=0;
+                    int start=j;
+                    while(j<end && j<start+31 && tiles[j+1]==v)tiles[++j]=0;
+                    fb[at++]=0x4000+start*4;
+                    fb[at++]=(u16)(-2*(1+j-start));
+                    fb[at++]=v>>16;fb[at++]=v;
+                    continue;
+                }
                 if(!n){fb[at++]=j*4;tag=at++;}
-                fb[tag]=(u16)(-2*(++n));
-                if(n==32)n=0;
+                if(++n==32){fb[tag]=(u16)-64;n=0;}
             }else{
+                if(n)fb[tag]=(u16)(-2*n);
                 n=0;
                 u32 mask=~(nz*15);
                 fb[at++]=0x8000+j*4;
@@ -167,6 +178,7 @@ static int emit(volatile u16 *fb,int at){
             }
             fb[at++]=v>>16;fb[at++]=v;
         }
+        if(n)fb[tag]=(u16)(-2*n);
         first[i]=128;last[i]=-1;
     }
     return at;
@@ -213,6 +225,67 @@ int render(volatile u16 *fb){
     }
     return 5;
 }
+#include "project.h"
 int draw_game(void){
-    return render((volatile u16 *)0x24010000u);
+    volatile u16 *fb=(volatile u16 *)0x24010000u;
+    if(fb[0]==0xfffe)return project_world(fb);
+    return render(fb);
+}
+
+/* The MD sends the selected animation columns and its exact two scaling
+ * tables. Group by 8 output pixels, reuse repeated source scanlines. */
+void draw_sprite(void){
+    volatile u16 *fb=(volatile u16 *)0x24001000u;
+    int x=fb[0],y=127-fb[1],w=fb[2],h=fb[3]+1,sw=fb[4],sh=fb[5];
+    /* A 4 KiB frame here would overlap the slave's interrupt stack. */
+    static u8 sx[192],sy[128],art[32][124];
+    int q=6,dy=0;
+    fb[0]=0;
+    if(!w || x+w>192 || y<0 || y+h>128 || (sw!=32 && sw!=64) || sh>120)return;
+    for(int i=0;i<w;i++){
+        int s=fb[q++];
+        if(s>=sw)return;
+        sx[i]=s;
+    }
+    for(int i=0;i<h;i++){
+        dy+=fb[q++];
+        if(dy>sh)return;
+        sy[i]=dy;
+    }
+    for(int k=0;k<sw/2;k++){
+        int pad=fb[q++]&1;
+        for(int j=0;j<(sh+2)/2+1;j++){
+            int v=fb[q++];
+            if(j || !pad)art[k][2*j-pad]=v>>8;
+            art[k][2*j+1-pad]=v;
+        }
+    }
+    for(int i=0;i<24;i++){first[i]=128;last[i]=-1;}
+    int end=x+w;
+    for(int k=x>>3;k*8<end;k++){
+        u32 *p=tiles+128*k+y;
+        int l=max(x,k*8),r=min(end,k*8+8);
+        mark(k,y,y+h-1);
+        int prev=-1;
+        u32 row=0;
+        for(int j=0;j<h;j++){
+            int t=sy[j];
+            if(t!=prev){
+                row=0;
+                for(int i=l;i<r;i++){
+                    int s=sx[i-x];
+                    unsigned ink=art[s>>1][t];
+                    ink=(s&1)?ink&15:ink>>4;
+                    row=(row<<4)|ink;
+                }
+                row<<=(k*8+8-r)*4;
+                prev=t;
+            }
+            p[j]=row;
+        }
+    }
+    int at=emit(fb,OUT);
+    fb[at]=END;
+    fb[0]=1;
+    (void)fb[0];
 }

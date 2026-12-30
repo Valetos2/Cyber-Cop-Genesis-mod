@@ -32,10 +32,18 @@ def run(*a,**kw):
 
 def compile_sh(out):
     pre=os.environ.get('SH2_PREFIX','sh-elf-')
-    asm=pair.runtime.SH2.replace('.text','.section .entry,"ax"',1)
+    asm=pair.runtime.SH2
+    for marker in ('.text','wait_release:\n    mov.w @(4,r11),r0',
+                   'release:\n    mov.l control,r1','begin_job:','mov.w @r1+,r2'):
+        require(asm.count(marker)==1,'Unexpected SH-2 runtime at '+marker)
+    asm=asm.replace('.text','.section .entry,"ax"',1)
     job=(HERE/'worker.s').read_text(encoding='ascii')
+    job,sprite=job.split('sprite_job:')
+    asm=asm.replace('wait_release:\n    mov.w @(4,r11),r0',
+        'wait_release:\n    mov.w @(4,r11),r0\n    cmp/eq #6,r0\n    bt sprite_job')
+    asm=asm.replace('release:\n    mov.l control,r1','    bra release\n    nop\nsprite_job:'+sprite+'\nrelease:\n    mov.l control,r1')
     asm=asm.replace('begin_job:',job+'\nbegin_job:').replace('mov.w @r1+,r2',
-        'mov.w @r1+,r2\n    mov r2,r0\n    cmp/eq #-1,r0\n    bt paint_job')
+        'mov.w @r1+,r2\n    mov r2,r0\n    cmp/pz r0\n    bf paint_job')
     run(pre+'as','--isa=sh2','--big','-o',out/'startup.o','-',input=asm.encode())
     gcc=pre+'gcc'
     opts='-m2 -mb -ffreestanding -fno-builtin -fno-common -fno-stack-protector -fomit-frame-pointer -fno-unwind-tables -fwrapv -O3 -Wall -Wextra -Werror'.split()
@@ -48,6 +56,7 @@ def compile_sh(out):
     return blob+bytes((-len(blob))%4)
 
 def paired(md,old,port):
+    require(len(md)==len(old)==len(port)==0x400000,'Unexpected input size')
     require(digest(old)==pair.MD_SHA and digest(port)==MARS02 and digest(md)==MD04,'Unexpected input')
     require(digest(port[0x3f0:0x800])==pair.BOOT_SHA,'Boot mismatch')
     # Only import the verified 02 port changes, never overwrite a changed site.
@@ -66,12 +75,17 @@ def build(md,old,port,out):
     tables(md,out)
     sh=compile_sh(out)
     os.environ.setdefault('M68K_PREFIX','m68k-elf-')
-    bridge=pair.assemble((HERE/'bridge.s').read_text(encoding='ascii'))
+    bridge=pair.assemble('\n'.join((HERE/f).read_text(encoding='ascii') for f in ('bridge.s','project.s')))
     require(rom[0xcf7e:0xcf84].hex()=='b3f9ffff4fd4' and rom[0x3dcd46:0x3dcd4c].hex()=='4eb90000cf78','Dispatch changed')
     require(len(bridge)<=SH-0x3f0e00 and 0x240<len(sh)<=0x8000,'Size')
     require(rom[0x3f0e00:0x3f1000]==md[0x3f0e00:0x3f1000],'Overlaps 02')
     for s in [0x120,0x150]:rom[s:s+48]=b'Cyber-Cop 39t04 32X 04'.ljust(48)
     rom[0xcf7e:0xcf84]=pair.jmp(0x3f0e00)
+    require(rom[0xe842:0xe848].hex()=='47f9ffff8934','Sprite entry changed')
+    rom[0xe842:0xe848]=pair.jmp(0x3f1600)
+    require(rom[0x3b7c:0x3b82]==pair.jmp(0x3dd428) and rom[0xf323c:0xf3242]==pair.jmp(0x3a8df4),'Projection entry')
+    rom[0x3b7c:0x3b82]=pair.jmp(0x3f1800)
+    rom[0xf323c:0xf3242]=pair.jmp(0x3f1900)
     pack_into('>I',rom,0x3dcd48,0x3f1000)
     rom[0x3f1000:]=md[0x3f1000:]
     rom[0x3f0e00:0x3f0e00+len(bridge)]=bridge

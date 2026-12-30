@@ -23,6 +23,9 @@ start:
     beq.w software
     move.l 0xffff4fd4,d0
     subi.l #0xffff4fd8,d0
+    move.w d0,d1
+    andi.w #3,d1
+    bne.w software
     cmpi.l #684,d0
     bhi.w software
     cmpi.l #8,d0
@@ -100,10 +103,17 @@ wait:
     cmp.w frame,d0
     bne.w cancel
     lea output,a5
+    bsr.s stream
+    move.w #0,port
+    movem.l (sp)+,d0-d7/a0-a6
+    rts
+stream:
     lea 0xffff8934,a3
 chunk:
     move.w (a5)+,d1
-    bmi.s special
+    bmi.w special
+    cmpi.w #0x4000,d1
+    bhs.s solid
     lea (a3,d1.w),a2
     move.w (a5)+,d2
     jmp (tail,pc,d2.w)
@@ -112,6 +122,17 @@ chunk:
     .endr
 tail:
     bra.s chunk
+solid:
+    subi.w #0x4000,d1
+    lea (a3,d1.w),a2
+    move.w (a5)+,d2
+    move.l (a5)+,d3
+    jmp (filled,pc,d2.w)
+    .rept 32
+    move.l d3,(a2)+
+    .endr
+filled:
+    bra.w chunk
 special:
     cmpi.w #0xc000,d1
     bhs.s callback
@@ -121,7 +142,7 @@ special:
     and.l d2,(a2)
     move.l (a5)+,d2
     or.l d2,(a2)
-    bra.s chunk
+    bra.w chunk
 callback:
     cmpi.w #-1,d1
     beq.s finish
@@ -134,14 +155,97 @@ callback:
     jsr 0x1a5000
 returned:
     movea.l (sp)+,a5
+    cmpi.w #4,port
+    bne.s finish
     lea 0xffff8934,a3
     bra.w chunk
 finish:
-    move.w #0,port
-    movem.l (sp)+,d0-d7/a0-a6
     rts
 cancel:
     move.w #0,port
     movem.l (sp)+,d0-d7/a0-a6
 software:
     jmp 0xcf78
+
+| At E842, targeting, clipping, frame and palette selection have run.
+| A large sprite may borrow the unused region below the wall packet.
+    .org 0x800
+sprite:
+    cmpi.w #4,port
+    bne.w standard
+    cmpi.w #192,8(a4)
+    bhi.w standard
+    cmpi.w #127,10(a4)
+    bhi.w standard
+    move.w 8(a4),d0
+    mulu.w 10(a4),d0
+    cmpi.l #512,d0
+    bcs.w standard
+    move.w 18(a0),d0
+    cmpi.w #32,d0
+    beq.s size
+    cmpi.w #64,d0
+    bne.w standard
+size:
+    cmpi.w #120,20(a0)
+    bhi.w standard
+    movem.l d0-d7/a0-a6,-(sp)
+    lea 0x841000,a5
+    move.w (a4),(a5)+
+    move.w 2(a4),(a5)+
+    move.l 8(a4),(a5)+
+    move.l 18(a0),(a5)+
+    lea 0xffff428e,a2
+    move.w 8(a4),d1
+    subq.w #1,d1
+xmap:
+    move.w (a2)+,(a5)+
+    dbra d1,xmap
+    lea 0xffff418e,a2
+    move.w 10(a4),d1
+ymap:
+    move.w (a2)+,(a5)+
+    dbra d1,ymap
+    movea.l 12(a4),a1
+    lsr.w #1,d0
+    subq.w #1,d0
+    move.w 20(a0),d3
+    addq.w #2,d3
+    lsr.w #1,d3
+column:
+    movea.l (a1)+,a2
+    move.w d3,d2
+    move.w a2,d1
+    andi.w #1,d1
+    suba.w d1,a2
+    move.w d1,(a5)+
+copy:
+    move.w (a2)+,(a5)+
+    dbra d2,copy
+    dbra d0,column
+    lea port,a4
+    move.b #0x80,0xa15100
+    move.w #6,(a4)
+    move.w #32767,d2
+busy:
+    cmpi.w #6,(a4)
+    dbne d2,busy
+    cmpi.w #4,(a4)
+    bne.s lost_bus
+    btst #7,0xa15100
+    bne.s lost_bus
+    tst.w 0x841000
+    beq.s retry
+    lea 0x843000,a5
+    bsr.w stream
+    movem.l (sp)+,d0-d7/a0-a6
+    rts
+lost_bus:
+    | The current actor can finish locally. Stop consuming this frame's
+    | stream if the bus has been lost, and do not replay actor side effects.
+    move.w #0,port
+retry:
+    movem.l (sp)+,d0-d7/a0-a6
+standard:
+    lea 0xffff8934,a3
+    jmp 0xe848
