@@ -30,7 +30,7 @@ def tables(md,out):
 def run(*a,**kw):
     return subprocess.run(list(map(str,a)),check=True,**kw)
 
-def compile_sh(out):
+def compile_sh(out,edition05=False):
     pre=os.environ.get('SH2_PREFIX','sh-elf-')
     asm=pair.runtime.SH2
     for marker in ('.text','wait_release:\n    mov.w @(4,r11),r0',
@@ -47,6 +47,7 @@ def compile_sh(out):
     run(pre+'as','--isa=sh2','--big','-o',out/'startup.o','-',input=asm.encode())
     gcc=pre+'gcc'
     opts='-m2 -mb -ffreestanding -fno-builtin -fno-common -fno-stack-protector -fomit-frame-pointer -fno-unwind-tables -fwrapv -O3 -Wall -Wextra -Werror'.split()
+    if edition05:opts.append('-DGAME05')
     run(gcc,*opts,'-I',out,'-c',HERE/'paint.c','-o',out/'paint.o')
     lib=run(gcc,'-m2','-mb','-print-libgcc-file-name',stdout=subprocess.PIPE,text=True).stdout.strip()
     elf=out/'game.elf'
@@ -69,13 +70,15 @@ def paired(md,old,port):
             'Relocated code changed')
     return rom
 
-def build(md,old,port,out):
+def build(md,old,port,out,edition05=False):
     rom=paired(md,old,port)
     out.mkdir(exist_ok=True,parents=True)
     tables(md,out)
-    sh=compile_sh(out)
+    sh=compile_sh(out,edition05)
     os.environ.setdefault('M68K_PREFIX','m68k-elf-')
-    bridge=pair.assemble('\n'.join((HERE/f).read_text(encoding='ascii') for f in ('bridge.s','project.s')))
+    source='\n'.join((HERE/f).read_text(encoding='ascii') for f in ('bridge.s','project.s'))
+    if edition05:source='.equ game05,1\n'+source
+    bridge=pair.assemble(source)
     require(rom[0xcf7e:0xcf84].hex()=='b3f9ffff4fd4' and rom[0x3dcd46:0x3dcd4c].hex()=='4eb90000cf78','Dispatch changed')
     require(len(bridge)<=SH-0x3f0e00 and 0x240<len(sh)<=0x8000,'Size')
     require(rom[0x3f0e00:0x3f1000]==md[0x3f0e00:0x3f1000],'Overlaps 02')

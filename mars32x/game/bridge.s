@@ -148,7 +148,15 @@ callback:
     beq.s finish
     move.w (a5)+,d0
     ori.l #0xffff0000,d1
+    .ifdef game05
+    | Byte zero writes to the framebuffer can be transparent.
+    move.w d1,d2
+    andi.w #0x2000,d2
+    move.w d2,0x84f100
+    andi.w #0x5fff,d1
+    .else
     bclr #15,d1
+    .endif
     movea.l d1,a1
     movea.l -4(a1),a0
     move.l a5,-(sp)
@@ -173,6 +181,12 @@ software:
 sprite:
     cmpi.w #4,port
     bne.w standard
+    .ifdef game05
+    | Targeting and animation already ran. A subsequent opaque layer
+    | will overwrite the entire viewport, including this sprite.
+    tst.w 0x84f100
+    bne.w finish
+    .endif
     cmpi.w #192,8(a4)
     bhi.w standard
     cmpi.w #127,10(a4)
@@ -195,6 +209,29 @@ size:
     move.w 2(a4),(a5)+
     move.l 8(a4),(a5)+
     move.l 18(a0),(a5)+
+    .ifdef game05
+    | Tag is the address of an immutable ROM column list. SH-2 checks
+    | dimensions and its own copy of the tag, even after a bank switch.
+    move.l 12(a4),d5
+    move.l d5,(a5)+
+    move.l d5,d6
+    lsr.l #6,d6
+    move.w d6,d4
+    lsr.w #5,d4
+    eor.w d4,d6
+    andi.w #31,d6
+    move.w d6,(a5)+
+    lsl.w #2,d6
+    lea 0x84f000,a1
+    moveq #1,d7
+    cmpi.l #0x400000,d5
+    bhs.s upload
+    cmp.l (a1,d6.w),d5
+    bne.s upload
+    moveq #0,d7
+upload:
+    move.w d7,(a5)+
+    .endif
     lea 0xffff428e,a2
     move.w 8(a4),d1
     subq.w #1,d1
@@ -206,12 +243,21 @@ xmap:
 ymap:
     move.w (a2)+,(a5)+
     dbra d1,ymap
+    .ifdef game05
+    tst.w d7
+    beq.w submit
+    .endif
     movea.l 12(a4),a1
     lsr.w #1,d0
     subq.w #1,d0
     move.w 20(a0),d3
     addq.w #2,d3
     lsr.w #1,d3
+    .ifdef game05
+    addq.w #1,d3
+    add.w d3,d3
+    neg.w d3
+    .endif
 column:
     movea.l (a1)+,a2
     move.w d3,d2
@@ -219,10 +265,20 @@ column:
     andi.w #1,d1
     suba.w d1,a2
     move.w d1,(a5)+
+    .ifdef game05
+    jmp (tail05,pc,d2.w)
+    .rept 62
+    move.w (a2)+,(a5)+
+    .endr
+tail05:
+    dbra d0,column
+submit:
+    .else
 copy:
     move.w (a2)+,(a5)+
     dbra d2,copy
     dbra d0,column
+    .endif
     lea port,a4
     move.b #0x80,0xa15100
     move.w #6,(a4)

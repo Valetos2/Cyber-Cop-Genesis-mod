@@ -142,15 +142,31 @@ static inline void block(const u16 *p){
         wall(a,b,k&1);
     }
 }
+#ifdef GAME05
+static u16 pending[171];
+static int pending_count;
+#endif
 /* Zero nibbles are holes. Output runs of up to 32 completely opaque
  * longwords, plus mask/ink pairs at boundaries, in the MD's own layout. */
 static int emit(volatile u16 *fb,int at){
+#ifdef GAME05
+    int covers=pending_count;
+#endif
     for(int i=0;i<24;i++){
         int n=0,tag=0;
+#ifdef GAME05
+        if(first[i] || last[i]!=127)covers=0;
+#endif
         int end=128*i+last[i];
         for(int j=128*i+first[i];j<=end;j++){
             u32 v=tiles[j];
-            if(!v){if(n)fb[tag]=(u16)(-2*n);n=0;continue;}
+            if(!v){
+#ifdef GAME05
+                covers=0;
+#endif
+                if(n)fb[tag]=(u16)(-2*n);
+                n=0;continue;
+            }
             tiles[j]=0;
             if(at>MAX-8)return 0;
             u32 nz=v|(v>>1);
@@ -170,6 +186,9 @@ static int emit(volatile u16 *fb,int at){
                 if(!n){fb[at++]=j*4;tag=at++;}
                 if(++n==32){fb[tag]=(u16)-64;n=0;}
             }else{
+#ifdef GAME05
+                covers=0;
+#endif
                 if(n)fb[tag]=(u16)(-2*n);
                 n=0;
                 u32 mask=~(nz*15);
@@ -181,6 +200,11 @@ static int emit(volatile u16 *fb,int at){
         if(n)fb[tag]=(u16)(-2*n);
         first[i]=128;last[i]=-1;
     }
+#ifdef GAME05
+    if(covers){
+        while(pending_count)fb[pending[--pending_count]]|=0x2000;
+    }
+#endif
     return at;
 }
 static void setup(volatile u16 *fb){
@@ -202,6 +226,9 @@ static void setup(volatile u16 *fb){
 }
 int render(volatile u16 *fb){
     setup(fb);
+#ifdef GAME05
+    pending_count=0;
+#endif
     int at=OUT,pos=128,dirty=0;
     for(int i=0;i<=171;i++){
         int op=fb[pos++];
@@ -214,11 +241,18 @@ int render(volatile u16 *fb){
             if(dirty){at=emit(fb,at);if(!at)return 5;dirty=0;}
             if(at>MAX-4)return 5;
             if(op==END){
+#ifdef GAME05
+                pending_count=0;
+#endif
                 fb[at]=END;
                 fb[0]=~fb[1];
                 return 4;
             }
             if(op<0x4fdc || op>0x5284 || (op&3))return 5;
+#ifdef GAME05
+            if(pending_count>=171)return 5;
+            pending[pending_count++]=at;
+#endif
             fb[at++]=op|0x8000;
             fb[at++]=fb[pos++];
         }
@@ -238,8 +272,23 @@ void draw_sprite(void){
     volatile u16 *fb=(volatile u16 *)0x24001000u;
     int x=fb[0],y=127-fb[1],w=fb[2],h=fb[3]+1,sw=fb[4],sh=fb[5];
     /* A 4 KiB frame here would overlap the slave's interrupt stack. */
-    static u8 sx[192],sy[128],art[32][124];
+    static u8 sx[192],sy[128];
+#ifdef GAME05
+    /* Each entry is one unscaled frame of packed column pairs. The
+       initialised tag array is loaded on every cold start and reset. */
+    static u8 cache[32][32][124];
+    static u32 tags[32]={~0u};
+    static u16 shapes[32];
+    volatile u16 *hints=(volatile u16 *)0x2400f000u;
+    u32 key=((u32)fb[6]<<16)|fb[7];
+    int slot=fb[8]&31,upload=fb[9];
+    u8 (*art)[124]=cache[slot];
+    int q=10,dy=0;
+    int shape=sw*256+sh;
+#else
+    static u8 art[32][124];
     int q=6,dy=0;
+#endif
     fb[0]=0;
     if(!w || x+w>192 || y<0 || y+h>128 || (sw!=32 && sw!=64) || sh>120)return;
     for(int i=0;i<w;i++){
@@ -252,6 +301,13 @@ void draw_sprite(void){
         if(dy>sh)return;
         sy[i]=dy;
     }
+#ifdef GAME05
+    if(!upload && (!key || key!=tags[slot] || shape!=shapes[slot])){
+        hints[2*slot]=hints[2*slot+1]=0;
+        return;
+    }
+    if(upload){
+#endif
     for(int k=0;k<sw/2;k++){
         int pad=fb[q++]&1;
         for(int j=0;j<(sh+2)/2+1;j++){
@@ -260,6 +316,13 @@ void draw_sprite(void){
             art[k][2*j+1-pad]=v;
         }
     }
+#ifdef GAME05
+        if(key>=0x400000)key=0;
+        tags[slot]=key;
+        shapes[slot]=shape;
+        hints[2*slot]=key>>16;hints[2*slot+1]=key;
+    }
+#endif
     for(int i=0;i<24;i++){first[i]=128;last[i]=-1;}
     int end=x+w;
     for(int k=x>>3;k*8<end;k++){
