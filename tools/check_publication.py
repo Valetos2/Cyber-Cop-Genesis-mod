@@ -2,7 +2,7 @@
 """Review only proposed files, not the ROM or the repository's full history."""
 import argparse
 import json
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import re
 import subprocess
 import sys
@@ -11,11 +11,29 @@ TEXT_EXTENSIONS = {'.py', '.md', '.csv', '.yml', '.yaml', '.toml', '.txt'}
 JSON_NAMES = {'symbols.json', 'input_manifest.json', 'PUBLICATION_MANIFEST.json'}
 # Reviewed source-only web template/test; generated atlas HTML remains blocked.
 SPECIAL_NAMES = {'.gitignore', '.githooks/pre-commit', 'atlas37/template.html', 'atlas38/template.html', 'atlas38/test_ui.js', 'atlas39/template.html', 'atlas39/test_ui.js'}
+# Reviewed 32X source paths only. Generated scene.h, tables.h, ROM dumps and
+# disassembly listings must not be accepted by extension. All content checks apply.
+SPECIAL_NAMES.update({
+    'mars32x/corridor/Probe.cs', 'mars32x/corridor/boot.s',
+    'mars32x/corridor/controls.h', 'mars32x/corridor/hud.h',
+    'mars32x/corridor/layout.ld', 'mars32x/corridor/lighting.h',
+    'mars32x/corridor/live.h', 'mars32x/corridor/main.c',
+    'mars32x/corridor/native.c', 'mars32x/corridor/pad.s',
+    'mars32x/corridor/parts.h', 'mars32x/corridor/pipeline.h',
+    'mars32x/corridor/raster.h', 'mars32x/corridor/state.h',
+    'mars32x/corridor/state.s',
+    'mars32x/game/ProbeGame.cs', 'mars32x/game/bridge.s',
+    'mars32x/game/fix05.s', 'mars32x/game/game.ld', 'mars32x/game/guard06.s',
+    'mars32x/game/paint.c', 'mars32x/game/project.h', 'mars32x/game/project.s',
+    'mars32x/game/pwm.c', 'mars32x/game/pwm.s', 'mars32x/game/worker.s',
+})
 BLOCKED_PARTS = {'upload', 'transfer_helpers', 'transfer_test02', '__pycache__', 'st_resources', 'rebuild_verify_test02'}
 
 def problem(name, data):
-    p = Path(name)
-    if p.is_absolute() or '..' in p.parts:
+    # Reject rooted paths even without a drive and drive-relative paths
+    # on every host that runs the preflight.
+    p = PureWindowsPath(name)
+    if p.anchor or '..' in p.parts:
         return 'unsafe path'
     if any(part in BLOCKED_PARTS for part in p.parts):
         return 'private/generated directory'
