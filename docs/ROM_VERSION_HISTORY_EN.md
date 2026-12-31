@@ -82,3 +82,9 @@ The 26 December 2026 release consolidates 38t01–32. The [Russian development c
 - 38t30–32 introduced persistent defeats for placed enemies, faster sleep recovery, outdoor stars, revised repairs, PSI regeneration by profile and outdoor jump clearance.
 
 See the [v38 release notes](../RELEASE_NOTES_v38.md) for final behavior.
+
+## v39 tests and v40
+
+The 39t01–06 series introduced the 32X edition, changed the overload threshold, extended visibility and added obstruction checks to enemy attacks. The [39t06 pair](reverse-engineering/MARS_GAME06.md) became the basis for both editions of 40t01. The v39 changes reached main with v40.
+
+40t01–09 added the language selector, Russian artwork and text, reworked 32X effects, and corrected scrolling, credits and HUD details. [v40](../RELEASE_NOTES_v40.md) promotes the 40t09 pair with updated version labels and checksums on 1 January 2027.

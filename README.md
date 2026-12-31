@@ -1,10 +1,10 @@
-# Cyber-Cop / Corporation — Genesis Improvement Project
-
-**Test branch wip · [39t02](docs/reverse-engineering/TEST_39T02.md)**. Barrels now follow extended draw distance. Bombs open the roof on both Parking maps. The debug HUD shows whether the static wall mask is active.
+# Cyber-Cop / Corporation — Mega Drive, Genesis and 32X
 
 **English** · [Русский README](README_RU.md)
 
-**Current release [v38](RELEASE_NOTES_v38.md)** · 26 December 2026 · [Changelog](CHANGELOG.md) · [Atlas](https://valetos2.github.io/cyber-cop-atlas/)
+**Current release [v40](RELEASE_NOTES_v40.md)** · 1 January 2027 · [Changelog](CHANGELOG.md) · [Atlas](https://valetos2.github.io/cyber-cop-atlas/)
+
+Play both campaigns in English or Russian on either system. For Russian, hold **Right** and press **Start**, **A**, **B** or **C** at boot. Wait three seconds for English. The separate 32X build accelerates PAN rendering and plays sound effects through PWM.
 
 **Highlights:** second 16-floor campaign (32 maps total), native Sega Mouse with MouseLook, streamlined controller and inventory input, optimizations and lighting, SRAM checkpoints, new robot and objects, and a companion bilingual Atlas 43. This is an unofficial improvement project, not a remake.
 
@@ -137,7 +137,12 @@ For the first time in nearly thirty years, the Corporation I had always imagined
 
 ## Complete changes compared with the original Genesis game
 
-The early chronology draws on 66 archived documents. The v37 and v38 sections use their respective test logs. Where an older entry has been superseded, see the [current release notes](RELEASE_NOTES_v38.md).
+The early chronology draws on 66 archived documents. Later entries use the test logs for each version. See the [current release notes](RELEASE_NOTES_v40.md) for final behavior.
+
+### New in v40
+
+- Russian menus, story, HUD, terminals, items, endings and credits incorporate lettering recovered from Valet2’s 2003 translation.
+- The 32X edition uses both SH-2 processors and adds a PWM sound test. Both editions include fixes for combat through walls, distant objects and elevator sounds.
 
 ### New in v38
 
@@ -324,7 +329,7 @@ The early chronology draws on 66 archived documents. The v37 and v38 sections us
 
 ## Version-by-version history and MouseLab
 
-The [archival release history](docs/ROM_VERSION_HISTORY_EN.md) traces v01–v38, including the nine experimental MouseLab builds and all five v36 test builds. It distinguishes first prototypes, later corrections and the consolidated main-game versions. The separate [Russian chronology](docs/ROM_VERSION_HISTORY_RU.md) is also available.
+The [archival release history](docs/ROM_VERSION_HISTORY_EN.md) traces v01–v40, including the nine experimental MouseLab builds and all five v36 test builds. It distinguishes first prototypes, later corrections and the consolidated main-game versions. The separate [Russian chronology](docs/ROM_VERSION_HISTORY_RU.md) is also available.
 
 ## Future plans
 
@@ -349,7 +354,7 @@ Most importantly, I want the game to remain recognizably **Corporation**.
 
 **The repository does not distribute original or modified commercial game ROMs.**
 
-- [v38 installation and hashes](RELEASE_NOTES_v38.md) cover the original, v37 and 38t32 upgrade paths. The [v38 builder](v38/release.py) uses local inputs. See [DEVELOPMENT.md](DEVELOPMENT.md) for requirements.
+- [v40 instructions and checksums](RELEASE_NOTES_v40.md) cover both platforms. The [release builder](v40/release.py) takes the matching local 40t09 image. See [DEVELOPMENT.md](DEVELOPMENT.md) for requirements and [v38](RELEASE_NOTES_v38.md) for the previous release.
 - **Historical GitHub patches:** [original → v35c](patches/Cyber-Cop_v35c.ips) and [v36 → v36a](patches/v36_to_v36a.ips). Apply each patch only to its named base. The final v37 title was verified in BlastEm; the earlier K build using the same boot layout was tested on the affected Mega Drive setup.
 
 Original Cyber-Cop SHA-256:

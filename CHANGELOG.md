@@ -1,5 +1,14 @@
 # Changes from the original Genesis game
 
+## v40 — 1 January 2027
+
+[Controls, builds and checksums](RELEASE_NOTES_v40.md)
+
+- Added English and Russian language selection to both campaigns, including translated graphics restored from the 2003 project.
+- Added the 32X edition with SH-2 rendering and PWM sound effects.
+- Integrated the v39 gameplay and rendering work, including enemy obstruction checks, the blue Mission Disk robot, extended barrel visibility and Parking roof openings.
+- Fixed elevator audio, distant robot and door graphics, agent selection, story scrolling and credit alignment.
+
 ## v38 — 26 December 2026
 
 [Installation, checksums and tests](RELEASE_NOTES_v38.md)

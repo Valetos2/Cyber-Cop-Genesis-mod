@@ -1,6 +1,23 @@
 # Development and building
 
-## Stable v38
+## Stable v40
+
+The [v40 release notes](RELEASE_NOTES_v40.md) list the exact hashes. Use Python 3.10+ and the local [40t09](docs/reverse-engineering/TEST_40T09.md) image for the desired system. Each command is independent. This step only needs the standard library and refuses to replace an existing file.
+
+```text
+python -B v40/release.py /private/Cyber-Cop_v40_test09.bin build/Cyber-Cop_v40.bin
+python -B v40/release.py /private/Cyber-Cop_40t09_32X_09.32x build/Cyber-Cop_v40_32X.32x
+```
+
+For the optional test, provide both results, NumPy, Windows with .NET Framework and an x86 PicoDrive libretro core on PATH. Use a new directory outside the repository for captures. The reference frames use the same local core as the [40t09 checks](docs/reverse-engineering/TEST_40T09.md).
+
+```text
+python -B v40/verify_release.py build ../private/v40/check-release
+```
+
+Earlier steps require additional local inputs. See the [development index](docs/reverse-engineering/README.md) for individual builds and tools.
+
+## Previous release v38
 
 The [v38 release notes](RELEASE_NOTES_v38.md) list input and output hashes and the optional scrolling logo. Game data, computer disk images and saved games remain local. The historical v38/build.py produces **38t13**. Use **v38/release.py** for the release.
 
