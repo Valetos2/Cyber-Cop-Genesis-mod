@@ -39,7 +39,7 @@ def player_source():
     assert src.count('v.hold')==2
     return src
 
-def compile_player():
+def compile_player(source=None):
     pre=os.environ.get('SH2_PREFIX','sh-elf-')
     flags=('-m2 -mb -ffreestanding -fno-builtin -fno-common -fno-stack-protector '
            '-fomit-frame-pointer -fno-unwind-tables -fwrapv -Os -Wall -Wextra -Werror '
@@ -47,7 +47,7 @@ def compile_player():
     with tempfile.TemporaryDirectory() as d:
         def run(tool,*args):
             return subprocess.check_output([pre+tool,*args],text=True,cwd=d)
-        (Path(d)/'pwm_03.c').write_text(player_source(),encoding='ascii')
+        (Path(d)/'pwm_03.c').write_text(source if source is not None else player_source(),encoding='ascii')
         run('gcc',*flags,'-c','pwm_03.c','-o','pwm.o')
         lib=run('gcc','-m2','-mb','-print-libgcc-file-name').strip()
         (Path(d)/'pwm.ld').write_text("""OUTPUT_FORMAT("elf32-sh")

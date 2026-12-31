@@ -54,7 +54,7 @@ def additional(out,workers=4):
             (d/'complete').write_text(sha(cart.read_bytes()))
     with ThreadPoolExecutor(workers) as pool:list(pool.map(task,jobs))
 
-def check(out,old=None):
+def check(out,old=None,even_offset=0):
     info=dict(stories={},effects={},accents={})
     for i,key,script in scenarios():
         d=out/key
@@ -82,8 +82,8 @@ def check(out,old=None):
             line=strip(f'n{item}')
             pos=np.where(line[:,100:]!=clear[:,100:])[1]+100
             assert min(pos)>=120 and max(pos)<256,(item,min(pos),max(pos))
-            if item==0:assert min(pos)==144 and max(pos)==254
-            if item in (25,26,27):assert min(pos)==136 and max(pos)<232
+            if item==0:assert min(pos)==144+even_offset and max(pos)==254+even_offset
+            if item in (25,26,27):assert min(pos)==136+even_offset and max(pos)<232+even_offset
         for key,english_key,stem,expected in [('energy_orig','en_death_orig','killed',476),
                 ('jail_orig','en_jail_orig','capture',0),('win_orig','en_win_orig','ending',559),
                 ('win_mission','en_win_mission','ending',308)]:
