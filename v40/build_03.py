@@ -177,9 +177,10 @@ def build03(src,mars,folder):
         assert l(src,p)==0x103f3+12*j and l(src,p+8)==slot
         # Digits in the regular Russian bank start at row 1, just like
         # letters. Use those tiles in the shop, not the higher Latin ones.
-        if len(s)>11:
-            result[p+4:p+12]=word(11)+word(0)+ptr(add('name'+str(j),enc(s)))
-        else:result[slot:slot+11]=enc(s.center(11))
+        # Replace all 12 cells, even after switching to a shorter name.
+        # The old records interleave text and flags. Do not extend in place.
+        label=enc(s if len(s)==12 else s.center(11)+' ')
+        result[p+4:p+12]=word(11)+word(0)+ptr(add('name'+str(j),label))
         if j<35:
             # The HUD's own digits have the same baseline as its letters.
             label=bytes(ord(c) if c in ' 12345' else 128+FONT.index(c) for c in s)
@@ -214,11 +215,14 @@ def build03(src,mars,folder):
     link(0x1f3ad2,'4eb900002580','qr03',True)
     link(0x3904,'2679ffff2282d6c1','panel03')
     link(0x7dfe,'45f9ffff27a6','access03',True)
-    link(0x9a62,'26712000204a','indicator03')
+    # The suffix F enters this procedure via $3bc080 at $9a66.
+    assert l(src,0x3bc082)==0x9a66
+    link(0x9a5e,'d442d44226712000','indicator03')
     link(0x2d80ac,'4ef9003ef3ac','sleep03draw')
     link(0x1f133a,'23fc0024716affff0018','bevel03',True)
     link(0x7e14,'47f900030716','access_font',True)
     link(0x7e3a,'040000300600001b6006','access_digit')
+    link(0xcea,'4eb90000f7b2','password03',True)
     link(0xf614,'33fc0003ffff2a38','first03',True)
     link(0x1f114e,'4eb9001f116c4ef90000f6aa','card03')
     link(0xf942a,'4ef9003ef27e','hud03')
@@ -226,11 +230,20 @@ def build03(src,mars,folder):
     # Preserve the native name-only centre already computed in D3.
     for p in [0x3bfbf6,0x3bfc02]:
         patch(p,'4eb9003ef2ac',word(0x4eb9)+ptr(0xf948a))
+    # Both directions toggle a binary choice. Front-end mouse edges
+    # use the same path as the pad. Keep ordered (3+) lists unchanged.
+    # The mouse on/off row (bit 8) deliberately keeps its original
+    # device handling, including the sleep menu's recovery click.
+    patch(0x3c24ea,'000002dc',ptr(0x2ff))
+    link(0xf67e0,'3839ffff000632004641c841','cheats03')
+    patch(0x3bc2ce,'0804000356c00240000113c0ffff0f10',
+          bytes.fromhex('0a390001ffff0f104ef900185cfc4e71'))
+    assert src[0x1ab178:0x1ab180].hex()=='0a790001ffff0f00'
+    patch(0x3bc326,'0804000257c0',word(0x4ef9)+ptr(0x1ab178))
+    audio=None
     if mars:
-        # SH-2 sound_step. Stay off until the first clip. Program cycle,
-        # preload three centre samples, then enable both channels once.
-        patch(0x3f4f04,'22288f18600d',bytes.fromhex('a019600d0009'))
-        patch(0x3f4faa,'74fe904924017408245124512451',bytes.fromhex('740624512451245174f890452401'))
+        from sound_03 import install
+        audio=install(result,folder.parents[1]/'mars_game05/recapture')
     patch(0x1f98ce,b'40t02'.hex(),b'40t03')
     for p in (0x120,0x150):
         result[p:p+48]=(b'Cyber-Cop 40t03'+(b' 32X 03' if mars else b'')).ljust(48)
@@ -239,7 +252,7 @@ def build03(src,mars,folder):
     assert result[0x1f8000:0x1f9400]==src[0x1f8000:0x1f9400]
     result[398:400]=word(checksum(result))
     return bytes(result),dict(sha256=sha(result),checksum=result[398:400].hex().upper(),
-                              code_bytes=len(code),data_end=data,remaining=limit-data,symbols=symbols)
+                              audio=audio,code_bytes=len(code),data_end=data,remaining=limit-data,symbols=symbols)
 
 def main():
     if not __debug__:raise SystemExit('Assertions must be enabled')

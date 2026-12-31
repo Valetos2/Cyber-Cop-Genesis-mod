@@ -178,6 +178,8 @@ clear03:
 | The segmented and shaded lift counters use half-tiles pointed to
 | directly; these calls do not go through the panel renderer at $3900.
 indicator03:
+    add.w d2,d2
+    add.w d2,d2
     movea.l (a1,d2.w),a3
     tst.w language
     beq.s 2f
@@ -188,8 +190,7 @@ indicator03:
 1:  cmpa.l #0x1ee32,a3
     bne.s 2f
     lea paneltiles+18*128+64,a3
-2:  movea.l a2,a0
-    jmp 0x9a68
+2:  jmp 0x9a66
 
 sleep03draw:
     tst.w language
@@ -202,6 +203,55 @@ sleep03draw:
     bne.s 2f
     adda.w #512,a1
 2:  jmp 0x3ef3ac
+
+| Bottom-row visual cursor only. Keep the original three action
+| coordinates for input, including vertical movement between rows.
+password03:
+    tst.w language
+    beq.s 4f
+    cmpi.w #0x128,0xffff29c8
+    bne.s 4f
+    move.w 0xffff29ce,-(sp)
+    cmpi.w #0xd8,(sp)
+    bne.s 1f
+    move.w #0xde,0xffff29ce
+    bra.s 3f
+1:  cmpi.w #0x118,(sp)
+    bne.s 2f
+    move.w #0x126,0xffff29ce
+    bra.s 3f
+2:  move.w #0x18e,0xffff29ce
+3:  jsr 0xf7b2
+    move.w (sp)+,0xffff29ce
+    rts
+4:  jmp 0xf7b2
+
+cheats03:
+    move.w 0xffff0006,d4
+    move.w d0,d1
+    not.w d1
+    and.w d1,d4
+    move.w 0xffff0e9c,d1
+    not.w d1
+    move.w 0xffff018c,0xffff0e9c
+    tst.w d4
+    bne.s 1f
+    tst.w 0xffff0200
+    beq.s 1f
+    tst.b 0xffff0192
+    beq.s 1f
+    cmpi.w #5,0xffff4416
+    bhi.s 1f
+    and.w 0xffff018c,d1
+    andi.w #3,d1
+    beq.s 1f
+    andi.w #-4,0xffff0190
+    moveq #8,d4
+    btst #1,d1
+    beq.s 1f
+    moveq #4,d4
+1:  tst.w d4
+    jmp 0xf67ec
 
 bevel03:
     tst.w language
