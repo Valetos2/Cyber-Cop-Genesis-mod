@@ -3,7 +3,7 @@ from pathlib import Path
 import argparse, json
 from build import assemble, checksum, ptr, sha, word, w
 from assets import enc
-from runtime_02 import CODE
+from runtime_02 import CODE,fm_release
 
 BASE=0x3ef500
 FILES=(
@@ -48,7 +48,10 @@ def build02(src,mars):
     for p in (0x120,0x150):
         title=b'Cyber-Cop 40t02'+(b' 32X 02' if mars else b'')
         result[p:p+48]=title.ljust(48)
-    assert result[0x1f8000:0x1f9400]==src[0x1f8000:0x1f9400]
+    link(0x1537a,'6100035e2c79ffff7d2051ee0001','release02')
+    patch(0x1f829d,'cd4b0c',bytes.fromhex('cd 40 1f'))
+    code=fm_release()
+    result[0x1f9340:0x1f9340+len(code)]=code
     assert result[0x200000:0x220000]==src[0x200000:0x220000]
     assert result[0x3f0200:]==src[0x3f0200:] and len(result)==0x400000
     result[398:400]=word(checksum(result))

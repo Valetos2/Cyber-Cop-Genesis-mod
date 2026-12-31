@@ -114,6 +114,16 @@ sound02:
     jmp 0x150de
 quiet02:
     rts
+
+| Synchronize with the previous command, just like the normal update.
+| Return with the bus still held, ready for the original unlock at $15388.
+release02:
+    jsr 0x15778
+    sf 1(a6)
+    st 3(a6)
+    move.b #3,(a6)
+    jmp 0x15388
+
 pcm02:
     bsr.s moving02
     beq.s quiet02
@@ -124,3 +134,20 @@ pcm02:
     jmp 0x155b8
     .endif
 """
+
+# Z80, in the same local driver image as the robot PCM hook.
+# Extend only the single-instrument command (3). Valid YM channels 0..5
+# follow the original routine. Only the end-of-effect marker uses C=$FF.
+# RST 08 and RST 10 wait on the YM ports just as in the original driver.
+def fm_release():
+    code=bytearray.fromhex('cb 79 ca 4b 0c')
+    # Clear the command argument and slide, mark the pitch as consumed
+    # (bit 6) so an instrument-only restore cannot retrigger the old effect.
+    # Invalidate the instrument cache so the next voice loads its own rates.
+    code+=bytes.fromhex('21 00 00 22 4a 0e 7d 32 5b 0e 26 40 22 4c 0e 3d 32 4e 0e')
+    # Fast release on all four operators of channel 6, then key off.
+    for register in (0x82,0x86,0x8a,0x8e):
+        code+=bytes([0x3e,register])+bytes.fromhex('32 02 40 cf 3e 0f 32 03 40 d7')
+    code+=bytes.fromhex('3e 28 32 00 40 cf 3e 06 32 01 40 d7 c9')
+    assert len(code)<=0x80
+    return bytes(code)
