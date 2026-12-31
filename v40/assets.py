@@ -1,10 +1,9 @@
 """Private bilingual text, bitmap overlays and original compressed banks."""
 import csv, re, struct
-from pathlib import Path
-from build import w,l,ptr,word,sha,readcsv
+from build import w,l,ptr,word,readcsv
 from runtime import RUNTIME
 from packing import compress
-from strings import menu
+from strings import menu,SLEEP
 ABC='АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ'
 FONT=ABC+'.,!0123456789RX'
 ENDINGS=[(0x4a024,20),(0x40520,19),(0x451e2,19),(0x242228,20)]
@@ -168,9 +167,8 @@ def prepare(src,r,private,font,files):
     assert len(scan)==9600
     space=Space(src,r)
     for base,y in ENDINGS:space.reclaim(base,True)
-    space.reclaim(TILES-2,True)
-    # Only the tile payloads are staged. Pose maps remain direct ROM reads.
-    for a in AGENTS[:2]:space.reclaim(a,False)
+    # The two campaigns use separate, identical copies of the final hologram.
+    assert src[0x7ddf4:0x80374]==src[0x24cedc:0x24f45c]
     packed=b''.join(ptr(k)+ptr(v) for k,v in space.packed.items())+ptr(0)
     blocks=dict(scanbank=scan,story_data=draft,ru_font=regular,hudfont=namefont,
                 measures=heights,measuremap=maps,namemaps=names,packed40=packed)
@@ -188,6 +186,14 @@ def prepare(src,r,private,font,files):
             key='patch_'+hex(start)
             blocks[key]=delta
             records.append((end,length//2,key))
+    blocks['pausefont']=b''.join(font[ch][4:]+bytes(4) for ch in 'ПАУЗЧИТЫ')
+    sleep=bytearray()
+    for addr,text in SLEEP.items():
+        assert src[addr-1]==255 or addr==0x2d8148
+        assert len(text)<= (16 if addr>=0x2d81d3 else 14)
+        sleep+=ptr(addr)+word(len(text))+bytes(ABC.index(c)+1 if c!=' ' else 0 for c in text)
+        if len(sleep)%2:sleep+=bytes(1)
+    blocks['sleeplabels']=sleep+ptr(0)
     strings=menu(src)
     body=bytearray()
     stringspec=[]
@@ -198,6 +204,9 @@ def prepare(src,r,private,font,files):
     blocks['menu_data']=body
     blocks['itemnames']=b''.join(bytes(ord(ch) if ch in ' 12345' else 128+FONT.index(ch) for ch in name.center(11))+bytes([src[0x103fe+12*j]]) for j,name in enumerate(items))
     assert len(blocks['itemnames'])==540
+    for i,name in enumerate(items[:35]):
+        label=name+(' 127' if i<=4 else ' 3' if i in (0x12,0x14) else '')
+        assert len(label)<=14 and len(label.replace(' ',''))<=12,label
     for name,value in sorted(blocks.items(),key=lambda x:-len(x[1])):
         space.add(name,value)
     overlays=b''.join(ptr(end)+word(count)+ptr(space.blocks[key][0]) for end,count,key in records)+ptr(0)
@@ -215,10 +224,12 @@ def prepare(src,r,private,font,files):
     asm=''.join(f'.equ {name}, {pos}\n' for name,pos in defs.items())+RUNTIME
     return asm,dict(blocks=space.blocks,free=space.free,maps=len(records),packed=space.packed)
 
-def install(src,r,patch,hook,sym,mars):
+def install(patch,hook,mars):
     hook(0x2580,'4ef9000346d8','dma40')
     hook(0x2594,'33c2ffff0016','dma_ready40')
     hook(0xbae,'487900016712','story40')
+    hook(0x1f3bd0,'4eb90000148e','dim40',True)
+    hook(0xf8d18,'4879000f9fb0','credits40')
     hook(0xffbe,'4ef9003f0800' if mars else '101d024000ff','text40')
     hook(0xf942a,'4bf9000103f3','item40')
     hook(0x3bfbc2,'4eb9003db798','gap40',True)
@@ -230,3 +241,7 @@ def install(src,r,patch,hook,sym,mars):
     hook(0xfa48,'204a41e80844','name40',True)
     hook(0x3db10e,'43f90000faf4','measure40')
     hook(0x89dc,'43f9ffff8934','scan40')
+    hook(0x2d80ac,'700010186b22','sleep40')
+    hook(0x702e,'4bf90000706a','sleep_title40',True)
+    hook(0x3bd132,'363ce8a27e06','page_title40')
+    hook(0x70b4,'23f9ffff20e0ffff26b8','wake40')

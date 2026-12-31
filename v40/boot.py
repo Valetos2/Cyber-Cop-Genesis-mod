@@ -18,6 +18,7 @@ entry:
     clr.l lang
     clr.l timer40
     clr.l latch40
+    clr.l 0xffff08ac
     clr.w 0xffff2240
     jmp 0x1f1a02
 | All registers are already saved by memorial36b. Both planes, scroll
@@ -36,11 +37,15 @@ choose:
     beq.s 1f
     move.w #150,d6
 1:  move.w d6,timer40
-    move.w #1,active40
+    jsr 0x53a8
+    not.w d0
+    andi.w #0xf0,d0
+    move.w d0,held40
     move.w #0xeee,color
     move.w #0x888,arrow
     bsr.w palette
-    clr.w held40
+    jsr 0x2930
+    move.w #1,active40
 wait40:
     jsr 0x2930
     jsr 0x53a8

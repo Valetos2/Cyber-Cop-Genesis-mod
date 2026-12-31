@@ -1,5 +1,5 @@
 """Bilingual 40t01 from the two local 39t06 releases. Python 3 and GNU m68k tools."""
-import argparse, csv, hashlib, json, os, re, struct, subprocess, tempfile
+import argparse, csv, hashlib, json, os, struct, subprocess, tempfile
 from pathlib import Path
 from boot import SELECTOR
 
@@ -29,7 +29,7 @@ def assemble(code,base,files):
         symbols={f[2]:int(f[0],16) for line in run('nm','code').splitlines() if len(f:=line.split())==3}
         return (Path(d)/'code.bin').read_bytes(),symbols
 
-def build(source,mars,private,boot_only=False):
+def build(source,mars,private):
     assert sha(source)==BASIS[mars][1]
     r=bytearray(source)
     fontdir=private/'rus2003_v2/font'
@@ -41,11 +41,9 @@ def build(source,mars,private,boot_only=False):
     assert len(select)==128 and font['E'][4:]==r[0x30716+160:0x30716+188]
     code=SELECTOR
     files={'choices.bin':select}
-    info={}
-    if not boot_only:
-        from assets import prepare
-        extra,info=prepare(source,r,private,font,files)
-        code+=extra
+    from assets import prepare
+    extra,info=prepare(source,r,private,font,files)
+    code+=extra
     payload,labels=assemble(code,CODE,files)
     end=CODE+len(payload)
     assert end<=0x3f0000 and r[CODE:end]==bytes.fromhex('511e')*(len(payload)//2)
@@ -61,9 +59,8 @@ def build(source,mars,private,boot_only=False):
     hook(0x1f1a72,'41f90025601e','choose',True)
     hook(0x1f1b00,'4eb9000053a8','memorial_pad',True)
     hook(0x1f1b1c,'4eb900001612','memorial_done',True)
-    if not boot_only:
-        from assets import install
-        install(source,r,patch,hook,labels,mars)
+    from assets import install
+    install(patch,hook,mars)
     patch(0x1f98ce,b'39t06'.hex(),b'40t01')
     for pos in (0x120,0x150):
         r[pos:pos+48]=(b'Cyber-Cop 40t01 32X 01' if mars else b'Cyber-Cop 40t01').ljust(48)
@@ -78,11 +75,10 @@ def main():
     p=argparse.ArgumentParser()
     p.add_argument('workspace',type=Path)
     p.add_argument('out',type=Path)
-    p.add_argument('--boot-only',action='store_true')
     a=p.parse_args()
     outputs={}
     for i,(inp,h,name) in enumerate(BASIS):
-        data,info=build((a.workspace/inp).read_bytes(),i,a.workspace/'private',a.boot_only)
+        data,info=build((a.workspace/inp).read_bytes(),i,a.workspace/'private')
         print(name,info['checksum'],info['sha256'],info['code_bytes'],flush=True)
         outputs[name]=(data,info)
     a.out.mkdir(parents=True,exist_ok=True)
