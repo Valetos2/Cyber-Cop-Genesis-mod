@@ -167,7 +167,7 @@ def bootstrap(r,parts):
     r[0x344:0x382]=bytes.fromhex('11400007')+r[0x344:0x37e]
     return len(code)
 
-def player():
+def player_source():
     src=alternate()
     for old,new in [
         ('if(id==56 && v.idx==55){v.left=0;v.idx=56;}','if(id==56){v.left=v.repeat=0;v.idx=56;}'),
@@ -176,7 +176,10 @@ def player():
         ('v.hold=c->offset&7;', 'v.hold=c->hold;')]:
         assert src.count(old)==1
         src=src.replace(old,new)
-    return compile_player(src)
+    return src
+
+def player():
+    return compile_player(player_source())
 
 def install(r,folder):
     assert (l(r,0x3dc),l(r,0x3f2374),l(r,0x3f2304))==(0xddf8,0x2600e000,0x06004d54)

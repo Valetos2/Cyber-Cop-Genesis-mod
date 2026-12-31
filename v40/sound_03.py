@@ -39,7 +39,7 @@ def player_source():
     assert src.count('v.hold')==2
     return src
 
-def compile_player(source=None):
+def compile_player(source=None,limit=0x06005100):
     pre=os.environ.get('SH2_PREFIX','sh-elf-')
     flags=('-m2 -mb -ffreestanding -fno-builtin -fno-common -fno-stack-protector '
            '-fomit-frame-pointer -fno-unwind-tables -fwrapv -Os -Wall -Wextra -Werror '
@@ -60,7 +60,7 @@ SECTIONS {
  ASSERT(SIZEOF(.bss)==0, "Uninitialized audio state")
  ASSERT(.<=0x06005100, "PWM overlaps bank")
  /DISCARD/ : { *(.comment*) *(.note*) *(.eh_frame*) }
-}""")
+}""".replace("0x06005100",f"0x{limit:08x}"))
         run('ld','-T','pwm.ld','-o','snd','pwm.o',lib)
         run('objcopy','-O','binary','snd','snd.bin')
         entry=next(int(s.split()[0],16) for s in run('nm','snd').splitlines() if s.endswith(' _sound_step'))
