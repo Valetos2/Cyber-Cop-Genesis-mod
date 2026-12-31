@@ -49,10 +49,25 @@ ready03:
     move.w #0x61,scratch+0x2be
     bra.w done03
 2:  cmpa.l #0x2adfd2,a0
-    bne.s done03
+    bne.s 3f
     lea qrmap,a1
     lea scratch+0x100,a2
     moveq #63,d0
+    bsr.s copy03
+    bra.s done03
+| Three large graphics transfers, one shared set of light glyphs.
+| The alternate tile indices are free in each of the three pictures.
+3:  cmpa.l #0x441e2,a0
+    beq.s 4f
+    cmpa.l #0x49024,a0
+    beq.s 4f
+    cmpa.l #0x24614a,a0
+    bne.s done03
+4:  cmpi.w #0x1000,d2
+    blo.s done03
+    lea bright03,a1
+    lea scratch+((whitefirst-40)*32),a2
+    move.w #whitecount-1,d0
     bsr.s copy03
 done03:
     movem.l (sp)+,d0-d1/a1-a2
@@ -157,7 +172,68 @@ card03:
     move.w #0x128,0xffff29ce
 2:  jmp 0xf6aa
 
-| The shop uses the existing dictionary. Each Russian HUD record
+| Composite only the current Russian shop label into the DMA buffer.
+| Its first scanline shares the preceding row with the frame. The
+| remaining seven rows go in the next tile, with black below them.
+| VRAM B800 is the temporary Russian menu font, invalidated on use.
+item03:
+    move.w 0xffff4412,d0
+    tst.w language
+    bne.s 1f
+    jmp 0xffa8
+1:  movem.l d0-d7/a0-a6,-(sp)
+    mulu.w #12,d0
+    lea name0,a5
+    adda.l d0,a5
+    lea 0x51428+11*128+4,a4
+    lea scratch,a2
+    lea scratch+384,a3
+    moveq #11,d7
+2:  move.w (a4)+,d0
+    lsl.w #5,d0
+    lea 0x4d068-40*32,a0
+    adda.w d0,a0
+    moveq #6,d6
+3:  move.l (a0)+,(a2)+
+    dbra d6,3b
+    moveq #0,d0
+    move.b (a5)+,d0
+    lea 0x30716,a1
+    cmpi.w #32,d0
+    beq.s 4f
+    lsl.w #5,d0
+    lea font-128*32,a1
+    adda.w d0,a1
+4:  move.l (a0),d0
+    or.l (a1)+,d0
+    move.l d0,(a2)+
+    moveq #6,d6
+5:  move.l (a1)+,(a3)+
+    dbra d6,5b
+    clr.l (a3)+
+    dbra d7,2b
+    clr.w 0xffff08aa
+    move.w #384,0xffff0016
+    move.w #0xb800,d1
+    jsr 0x259a
+    move.w #0x5c0,d5
+    move.w #0xe584,d3
+    bsr.s maprow03
+    move.w #0xe604,d3
+    bsr.s maprow03
+    movem.l (sp)+,d0-d7/a0-a6
+    rts
+maprow03:
+    moveq #11,d7
+1:  move.w d5,d0
+    move.w d3,d2
+    jsr 0x35fe
+    addq.w #1,d5
+    addq.w #2,d3
+    dbra d7,1b
+    rts
+
+| Each Russian HUD record
 | has its own 12-byte field without the eligibility byte.
 hud03:
     tst.w language

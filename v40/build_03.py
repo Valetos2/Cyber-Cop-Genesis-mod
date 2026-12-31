@@ -180,7 +180,10 @@ def build03(src,mars,folder):
         # Replace all 12 cells, even after switching to a shorter name.
         # The old records interleave text and flags. Do not extend in place.
         label=enc(s if len(s)==12 else s.center(11)+' ')
-        result[p+4:p+12]=word(11)+word(0)+ptr(add('name'+str(j),label))
+        assert len(label)==12 and all(i==32 or 128<=i<176 for i in label)
+        dest=add('name'+str(j),label)
+        assert dest==defs['name0']+12*j
+        result[p+4:p+12]=word(11)+word(0)+ptr(dest)
         if j<35:
             # The HUD's own digits have the same baseline as its letters.
             label=bytes(ord(c) if c in ' 12345' else 128+FONT.index(c) for c in s)
@@ -202,6 +205,11 @@ def build03(src,mars,folder):
             result[p+4:p+12]=word(len(raw)-1)+word(0xfffc if addr==0x145b else 0)+ptr(dest)
         else:result[dest:dest+n]=raw
     assert not menu,menu
+    from accents_03 import accents,FIRST
+    accent=accents(src,result)
+    defs['whitecount']=len(accent)//4
+    defs['whitefirst']=FIRST
+    add('bright03',accent)
     asm=''.join(f'.equ {name},{value}\n' for name,value in defs.items())+CODE
     code,symbols=assemble(asm,BASE,{'frames.bin':frames(src)})
     end=BASE+len(code)
@@ -225,6 +233,7 @@ def build03(src,mars,folder):
     link(0xcea,'4eb90000f7b2','password03',True)
     link(0xf614,'33fc0003ffff2a38','first03',True)
     link(0x1f114e,'4eb9001f116c4ef90000f6aa','card03')
+    link(0xffa2,'3039ffff4412','item03')
     link(0xf942a,'4ef9003ef27e','hud03')
     link(0xf9336,'3e3c000e383ce91e','clear03')
     # Preserve the native name-only centre already computed in D3.

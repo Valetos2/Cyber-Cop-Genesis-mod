@@ -146,6 +146,36 @@ for name,x,code,wait in [('pass',175,2,110),('accept',137,1,155),('buy',159,4,45
     capture(name+'_free')
     if name=='pass':assert word(0x2a38)==4
     if name=='accept':assert word(0x802)==2
+load(start)
+press(0,105)
+press(0,230)
+frames(40)
+play=save()
+stats['panels']={}
+for name,addr,x,y in [('bomb',0x184ab0,159,111),('gate',0x7726,130,111),
+                      ('lock',0x944c,159,111),('scan',0x8732,150,115)]:
+    load(play)
+    wr(0x26bc,224)
+    wr(0x26b8,addr>>16)
+    wr(0x26ba,addr&65535)
+    frames(80)
+    wr(0x26ea,255)
+    frames(55)
+    pos(x,y)
+    capture(name+'ready')
+    region=np.s_[y-7:y+9,x-15:x+16]
+    prev=pixels[region].copy()
+    mouse[2]=1
+    frames(12)
+    capture(name+'held')
+    changed=int(np.count_nonzero(prev!=pixels[region]))
+    assert changed>20,name
+    stats['panels'][name]=changed
+    mouse[2]=0
+    frames(40)
+    capture(name+'free')
+    # A rejected empty door code fades the whole panel.
+    if name!='lock':assert np.array_equal(prev,pixels[region])
 core.retro_unload_game()
 core.retro_deinit()
 (out/'gx.json').write_text(json.dumps(stats,indent=2))
