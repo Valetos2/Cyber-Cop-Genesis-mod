@@ -59,7 +59,22 @@ def graphics(src):
     # Full DMA transfers only. The size words and the maps stay in place.
     return [(TILES,w(src,TILES-2)),*((p+2,w(src,p)) for p in AGENTS),(0x2aa392,0x2c40)]
 
+
+def keep_frame(r):
+    # item03 rebuilds the upper seven lines of the Russian shop label
+    # directly from these five tiles, outside the ordinary DMA path.
+    border=0x51428-5*32
+    lookup=l(r,0x3ef898)
+    indices={w(r,lookup+2*i)&0x7ff for i in range(12)}
+    assert lookup==0x519ac and indices==set(range(0x104,0x109))
+    assert l(r,0x3ef8ac)==TILES-40*32
+    p=TILES+(0x104-40)*32
+    tiledata=r[p:p+160]
+    r[0x3ef8ac:0x3ef8b0]=ptr(border-0x104*32)
+    return border,tiledata
+
 def repack(r):
+    border,frame=keep_frame(r)
     old=l(r,0x3ef0aa)
     assert old==0x244e78 and l(r,old+64)==0
     table=r[old:old+64]
@@ -71,6 +86,9 @@ def repack(r):
         r[p:p+len(packed)]=packed
         table+=ptr(p)+ptr(p)
         spaces.append(((p+len(packed)+3)&~3,(p+n)&~3))
+    assert spaces[0][0]<=border and spaces[0][1]==border+len(frame)
+    spaces[0]=(spaces[0][0],border)
+    r[border:0x51428]=frame
     table+=ptr(0)
     assert DMA+len(table)<=0x244740
     r[DMA:DMA+len(table)]=table

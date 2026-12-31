@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from build import sha
 from build_06 import FILES
 from verify import english,GO_CARD,PLAY
+from verify_03 import scenarios
 from verify_05 import compile05,sound_test,jobs05,SETTINGS,run
 
 def compile06(out):
@@ -49,9 +50,14 @@ def extra06(workspace,out,workers=4):
         for label,s in scripts.items():
             for language,convert in [('en',english),('ru',lambda a:a)]:
                 jobs.append((cart,f'{language}{rev}_{label}',convert(s),'US'))
+    wide=next(s for i,k,s in scenarios() if k=='allitems')
+    qr=next(s for i,k,s in scenarios() if k=='qr')
+    cart=out/FILES[1][2]
+    jobs.extend([(cart,'drc'+r,sound_test(),r) for r in ('US','Europe')])
+    jobs.extend([(cart,'fullshop',wide,'US'),(cart,'qrEN',english(qr),'US')])
     def one(spec):
         path,key,script,region=spec
         if not (root/key/'complete').exists():
-            d=run(root,path,key,script,region)
+            d=run(root,path,key,script,region,'enabled' if key.startswith(('drc','fullshop','qrEN')) else 'disabled')
             (d/'complete').write_text(sha(path.read_bytes()))
     with ThreadPoolExecutor(workers) as pool:list(pool.map(one,jobs))
