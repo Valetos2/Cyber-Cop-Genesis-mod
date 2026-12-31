@@ -4,7 +4,7 @@ from build import sha
 from build_07 import NAME,BASE
 from probe_06 import compile06
 from verify import PLAY
-from verify_05 import sound_test,run,spy,SETTINGS
+from verify_05 import sound_test,run,spy,SETTINGS,compile05
 import diagnostics_03
 
 def collect(workspace,out,workers=4):
@@ -34,6 +34,13 @@ def collect(workspace,out,workers=4):
             (d/'complete').write_text(sha(path.read_bytes()))
     with ThreadPoolExecutor(workers) as pool:list(pool.map(one,jobs))
     # Exercise the entire bank through the in-game command path as well.
+    gameplay(out)
+
+def gameplay(out):
+    live=out/'live'
+    live.mkdir(exist_ok=True)
+    (live/NAME).write_bytes((out/NAME).read_bytes())
+    compile05(live)
     diagnostics_03.FILES=[None,(None,None,NAME)]
-    if not (out/'allEurope'/'frames.csv').exists():
-        diagnostics_03.all_effects(out)
+    if not (live/'allEurope'/'frames.csv').exists():
+        diagnostics_03.all_effects(live)
