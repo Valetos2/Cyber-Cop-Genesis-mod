@@ -2,7 +2,16 @@
 | for each other item including the long-distance, draw-only actor paths.
     .equ port,0xa15124
     .equ frame,0x850000
+    .ifdef game41
+    | The depth service writes through $850483. Keep both keys and
+    | all 171 x 34 bytes of input beyond that, below the result.
+    .equ projected,0x850500
+    .equ painted,0x850520
+    .equ commands,0x850600
+    .equ valid41,0x43433431
+    .else
     .equ commands,0x850100
+    .endif
     .equ output,0x852000
     .equ raster,0x3f0e00
     .equ base,0x3f1000
@@ -42,6 +51,20 @@ grant:
     bne.w cancel
     btst #7,0xa15100
     bne.w cancel
+    .ifdef game41
+    bsr.w probe_paint
+    tst.w d0
+    bne.w cached
+    .ifdef stats41
+    addq.w #1,0xfffffa34
+    .endif
+    | An unusually large stream may overwrite the projection table.
+    | Invalidate before granting the bus, including the timeout path.
+    move.l projected,d7
+    move.l d7,painted-4
+    clr.l projected
+    clr.l painted
+    .endif
     lea commands,a1
     lea 0xffff4fd8,a2
     movea.l 0xffff4fd4,a3
@@ -102,8 +125,35 @@ wait:
     not.w d0
     cmp.w frame,d0
     bne.w cancel
+    .ifdef game41
+    lea painted+4,a0
+    lea frame+4,a1
+    .rept 10
+    move.l (a1)+,(a0)+
+    .endr
+    move.w (a1),(a0)+
+    move.l 0xffff2622,(a0)+
+    move.w 0xffff2626,(a0)
+    move.l #valid41,painted
+    lea output,a5
+    bsr.w stream
+    cmpi.w #4,port
+    bne.s release_paint
+    cmpa.l #0x858000,a5
+    bhi.s release_paint
+    move.l painted-4,projected
+    bra.s release_paint
+cached:
+    .ifdef stats41
+    addq.w #1,0xfffffa36
+    .endif
+    | MD retains the granted bank. SH-2 enters wait_release and can
+    | still service ordinary sprite jobs in the middle of the stream.
+    move.w #4,(a4)
+    .endif
     lea output,a5
     bsr.s stream
+release_paint:
     move.w #0,port
     movem.l (sp)+,d0-d7/a0-a6
     rts
